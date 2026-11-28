@@ -96,7 +96,11 @@ export default function PromoterDashboard() {
         setApprovalStatus("pending");
       }
     } catch (err: any) {
-      setApprovalStatus("unregistered");
+      console.warn("evaluateStatus fetch error:", err);
+      // Only treat as unregistered if the backend explicitly reports not registered (404)
+      if (err.message?.includes("404") || err.message?.includes("not registered")) {
+        setApprovalStatus("unregistered");
+      }
     } finally {
       setLoading(false);
       setCheckingStatus(false);
@@ -482,9 +486,8 @@ export default function PromoterDashboard() {
               {approvalStatus === "approved" ? <CheckCircle2 size={13} /> : <Clock size={13} />}
               {approvalStatus === "approved" ? "Approved" : "Under Review"}
             </span>
-            <button onClick={handleSignOut} disabled={isLoggingOut} className="admin-logout-btn">
-              {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : <LogOut size={14} />}
-              <span>{isLoggingOut ? "Logging out…" : "Log out"}</span>
+            <button onClick={handleSignOut} disabled={isLoggingOut} className="admin-logout-btn" title="Log out">
+              {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : <><LogOut size={14} /> <span>Log out</span></>}
             </button>
           </div>
         </header>
@@ -497,7 +500,7 @@ export default function PromoterDashboard() {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "flex-start",
-              marginBottom: "16px",
+              marginBottom: "24px",
               flexWrap: "wrap",
               gap: "16px",
             }}
@@ -505,7 +508,7 @@ export default function PromoterDashboard() {
             <div>
               <h1 className="admin-page-title">Promoter Dashboard</h1>
               <p className="admin-page-subtitle">
-                Recruit drivers on the field, verify on-boarding QR codes, and earn 20 Riksho Coins per driver (20 Riksho Coins = ₹20).
+                Recruit drivers on the field, verify onboarding QR codes, and earn 20 coins per driver.
               </p>
             </div>
 
@@ -532,29 +535,6 @@ export default function PromoterDashboard() {
             </div>
           </div>
 
-          {/* Riksho Coin conversion note banner */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "10px 16px",
-              backgroundColor: "#EEF2FF",
-              border: "1px solid #C7D2FE",
-              borderRadius: 12,
-              marginBottom: "24px",
-              fontSize: 13,
-              color: "#3730A3",
-              fontWeight: 600,
-              flexWrap: "wrap",
-            }}
-          >
-            <span style={{ fontSize: 16 }}>🪙</span>
-            <span>
-              <strong>Coin Conversion:</strong> 20 Riksho Coins = ₹20 (1 Riksho Coin = ₹1). Instant reward credited directly upon scanning a verified driver partner.
-            </span>
-          </div>
-
           {/* Stats Grid matching Riksho Admin */}
           <div className="admin-stats-grid" style={{ marginBottom: "28px" }}>
             <div className="admin-stat-card">
@@ -578,10 +558,10 @@ export default function PromoterDashboard() {
                 </span>
               </div>
               <div className="admin-stat-value" style={{ color: "#059669" }}>
-                ₹{(stats.total_earnings / 100).toFixed(2)}
+                {Math.round(stats.total_earnings / 100)} Coins
               </div>
               <div style={{ fontSize: "12px", color: "var(--admin-muted)", marginTop: "4px" }}>
-                Lifetime rewards earned
+                ₹{(stats.total_earnings / 100).toFixed(2)} lifetime earned
               </div>
             </div>
 
@@ -595,10 +575,10 @@ export default function PromoterDashboard() {
                 </span>
               </div>
               <div className="admin-stat-value" style={{ color: "#4338CA" }}>
-                ₹{(stats.available_balance / 100).toFixed(2)}
+                {Math.round(stats.available_balance / 100)} Coins
               </div>
               <div style={{ fontSize: "12px", color: "#6366F1", marginTop: "4px" }}>
-                Ready for withdrawal
+                ₹{(stats.available_balance / 100).toFixed(2)} ready for payout
               </div>
             </div>
 
@@ -609,9 +589,11 @@ export default function PromoterDashboard() {
                   <CreditCard size={18} />
                 </span>
               </div>
-              <div className="admin-stat-value">₹{(stats.withdrawn_amount / 100).toFixed(2)}</div>
+              <div className="admin-stat-value">
+                {Math.round(stats.withdrawn_amount / 100)} Coins
+              </div>
               <div style={{ fontSize: "12px", color: "var(--admin-muted)", marginTop: "4px" }}>
-                Transferred to UPI / Bank
+                ₹{(stats.withdrawn_amount / 100).toFixed(2)} transferred to UPI/Bank
               </div>
             </div>
           </div>
@@ -913,9 +895,9 @@ export default function PromoterDashboard() {
               <button
                 onClick={handleSignOut}
                 disabled={isLoggingOut}
-                style={{ background: "none", border: "none", color: "#94A3B8", fontSize: 13, cursor: "pointer", padding: "6px" }}
+                style={{ background: "none", border: "none", color: "#94A3B8", fontSize: 13, cursor: "pointer", padding: "6px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
               >
-                {isLoggingOut ? "Signing out…" : "Sign out / Log in with another number"}
+                {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : "Sign out / Log in with another number"}
               </button>
             </div>
           </div>

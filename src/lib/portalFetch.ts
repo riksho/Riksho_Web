@@ -5,7 +5,15 @@ import {
   promoterSupabase,
 } from "./supabaseAdminClient";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.riksho.com";
+export function getApiBaseUrl() {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return "/api/backend";
+  }
+  return process.env.NEXT_PUBLIC_API_URL || "https://api.riksho.com";
+}
 
 /**
  * Resolves the appropriate isolated Supabase client based on the active browser path
@@ -54,7 +62,7 @@ export async function portalFetch(endpoint: string, options: RequestInit = {}) {
     headers["Authorization"] = `Bearer ${session.access_token}`;
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers,
   });

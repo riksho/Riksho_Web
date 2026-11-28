@@ -1,6 +1,14 @@
 import { supabaseAdminClient } from "./supabaseAdminClient";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.riksho.com";
+function getApiBaseUrl() {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return "/api/backend";
+  }
+  return process.env.NEXT_PUBLIC_API_URL || "https://api.riksho.com";
+}
 
 export async function adminFetch(endpoint: string, options: RequestInit = {}) {
   // Get current session token
@@ -23,7 +31,7 @@ export async function adminFetch(endpoint: string, options: RequestInit = {}) {
     headers["Authorization"] = `Bearer ${session.access_token}`;
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers,
   });
