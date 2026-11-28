@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { promoterSupabase } from "@/lib/supabaseAdminClient";
-import { AlertCircle, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import Link from "next/link";
 import "@/styles/portal.css";
 
@@ -17,6 +17,18 @@ export default function PromoterLoginPage() {
   const [error, setError] = useState("");
   const [inputError, setInputError] = useState("");
   const isSubmittingRef = useRef(false);
+  const [resendSeconds, setResendSeconds] = useState(30);
+  const [resending, setResending] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState("");
+
+  // 30-second countdown timer for resending OTP
+  useEffect(() => {
+    if (step !== "code" || resendSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setResendSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [step, resendSeconds]);
 
   const handleOtpChange = (index: number, value: string) => {
     if (value.length > 1) {
@@ -88,12 +100,44 @@ export default function PromoterLoginPage() {
 
       setStep("code");
       setOtpArray(["", "", "", "", "", ""]);
+      setResendSeconds(30);
+      setResendSuccess("");
       setTimeout(() => inputRefs.current[0]?.focus(), 150);
     } catch (err: any) {
       setError(err.message || "Failed to send OTP. Please verify your phone number and try again.");
     } finally {
       isSubmittingRef.current = false;
       setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendSeconds > 0 || resending || loading) return;
+    setResending(true);
+    setError("");
+    setResendSuccess("");
+
+    const cleanPhone = phone.trim().replace(/\D/g, "");
+    const formattedPhone = cleanPhone.startsWith("91") && cleanPhone.length > 10
+      ? `+${cleanPhone}`
+      : `+91${cleanPhone.slice(-10)}`;
+
+    try {
+      const { error: resendErr } = await promoterSupabase.auth.signInWithOtp({
+        phone: formattedPhone,
+      });
+
+      if (resendErr) throw resendErr;
+
+      setResendSeconds(30);
+      setResendSuccess("A new 6-digit verification code has been sent via SMS.");
+      setOtpArray(["", "", "", "", "", ""]);
+      isSubmittingRef.current = false;
+      setTimeout(() => inputRefs.current[0]?.focus(), 150);
+    } catch (err: any) {
+      setError(err.message || "Failed to resend verification code. Please try again.");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -115,7 +159,7 @@ export default function PromoterLoginPage() {
     setError("");
 
     try {
-      const { error: verifyError } = await promoterSupabase.auth.verifyOtp({
+      const { data, error: verifyError } = await promoterSupabase.auth.verifyOtp({
         phone: formattedPhone,
         token: cleanCode,
         type: "sms",
@@ -125,13 +169,17 @@ export default function PromoterLoginPage() {
         throw verifyError;
       }
 
-      // Successful verification: navigate directly without toggling loading back to false
-      // to avoid any race conditions or premature error displays.
+      // Successful verification: navigate directly to promoter dashboard
       router.push("/refer-earn/dashboard");
     } catch (err: any) {
       isSubmittingRef.current = false;
       setLoading(false);
-      setError(err.message || "Invalid OTP code. Please check SMS and try again.");
+      const errMsg = err.message || "";
+      if (errMsg.includes("403") || errMsg.toLowerCase().includes("invalid") || errMsg.toLowerCase().includes("expired")) {
+        setError("Invalid or expired OTP code. Please enter the latest SMS code received or click Resend OTP.");
+      } else {
+        setError(errMsg || "Invalid OTP code. Please check SMS and try again.");
+      }
     }
   };
 
@@ -260,6 +308,50 @@ export default function PromoterLoginPage() {
                         />
                       ))}
                     </div>
+
+                    {/* 30-Second Resend OTP Button */}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "14px", padding: "0 2px" }}>
+                      <span style={{ fontSize: "13px", color: "#64748B" }}>
+                        Didn&apos;t receive the code?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleResendOtp}
+                        disabled={resendSeconds > 0 || resending || loading}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          fontSize: "13px",
+                          fontWeight: 700,
+                          color: resendSeconds > 0 || resending || loading ? "#94A3B8" : "#4338CA",
+                          cursor: resendSeconds > 0 || resending || loading ? "default" : "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "5px",
+                          padding: "4px 8px",
+                          borderRadius: "6px",
+                          transition: "color 0.15s ease",
+                        }}
+                      >
+                        {resending ? (
+                          <>
+                            <Loader2 size={13} className="admin-spin" />
+                            <span>Sending…</span>
+                          </>
+                        ) : resendSeconds > 0 ? (
+                          <span>Resend in {resendSeconds}s</span>
+                        ) : (
+                          <span>Resend OTP</span>
+                        )}
+                      </button>
+                    </div>
+
+                    {resendSuccess && (
+                      <div style={{ marginTop: "10px", padding: "8px 12px", borderRadius: "10px", backgroundColor: "#ECFDF5", border: "1px solid #A7F3D0", color: "#065F46", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+                        <CheckCircle2 size={14} style={{ flexShrink: 0 }} />
+                        <span>{resendSuccess}</span>
+                      </div>
+                    )}
                   </div>
 
                   <button

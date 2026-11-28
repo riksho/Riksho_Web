@@ -701,16 +701,16 @@ export default function PromoterDashboard() {
                     </thead>
                     <tbody>
                       {referrals.map((r: any) => {
-                        const isTest = r.driver_name?.includes("[TEST]");
-                        const cleanName = r.driver_name?.replace("[TEST]", "").trim() || "Riksho Partner";
+                        const isLate = r.driver_name?.includes("[TEST]") || r.driver_name?.includes("[LATE]") || r.is_test;
+                        const cleanName = r.driver_name?.replace(/\[(TEST|LATE)\]/gi, "").trim() || "Riksho Partner";
                         return (
                           <tr key={r.id}>
                             <td style={{ fontWeight: 600, color: "#0F172A" }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                 <span>{cleanName}</span>
-                                {isTest && (
-                                  <span style={{ fontSize: 10, fontWeight: 800, background: "#EEF2FF", color: "#4338CA", padding: "2px 6px", borderRadius: 4, border: "1px solid #C7D2FE" }}>
-                                    TEST
+                                {isLate && (
+                                  <span style={{ fontSize: 10, fontWeight: 800, background: "#FEF3C7", color: "#B45309", padding: "2px 6px", borderRadius: 4, border: "1px solid #FDE68A" }}>
+                                    LATE
                                   </span>
                                 )}
                               </div>
