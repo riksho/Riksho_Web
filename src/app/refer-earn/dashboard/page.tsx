@@ -50,6 +50,8 @@ export default function PromoterDashboard() {
   const [scanSuccessModal, setScanSuccessModal] = useState<any>(null);
   const [alreadyRecruitedModal, setAlreadyRecruitedModal] = useState<any>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isLinkingRef = useRef(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Payout Modal State
   const [payoutOpen, setPayoutOpen] = useState(false);
@@ -165,6 +167,7 @@ export default function PromoterDashboard() {
   }, [scannerOpen]);
 
   const handleCloseScanner = async () => {
+    isLinkingRef.current = false;
     if (scannerRef.current) {
       try {
         await scannerRef.current.stop();
@@ -175,6 +178,16 @@ export default function PromoterDashboard() {
   };
 
   const handleQrDetected = async (decodedText: string) => {
+    if (isLinkingRef.current || scanLoading) return;
+    isLinkingRef.current = true;
+
+    // Immediately stop the camera scanner so subsequent frames cannot trigger another call
+    if (scannerRef.current) {
+      try { await scannerRef.current.stop(); } catch (e) {}
+      scannerRef.current = null;
+    }
+    setScannerOpen(false);
+
     let rawText = decodedText.trim();
     let driverId = rawText;
 
@@ -212,7 +225,7 @@ export default function PromoterDashboard() {
         body: JSON.stringify({ driver_id: driverId }),
       });
 
-      // Stop camera and close scanner modal
+      // Stop camera if still open
       if (scannerRef.current) {
         try { await scannerRef.current.stop(); } catch (e) {}
         scannerRef.current = null;
@@ -224,17 +237,17 @@ export default function PromoterDashboard() {
         driver_name: res.referral?.driver_name || "Riksho Partner",
         driver_phone: res.referral?.driver_phone || "Registered Driver",
         reward_amount: res.referral?.reward_amount || 2000,
+        coins: 20,
         message: res.message || "Driver successfully verified and added to your recruits!",
       });
 
       await evaluateStatus();
     } catch (err: any) {
       const errMsg = err.message || "";
-      if (
-        errMsg.toLowerCase().includes("already") ||
-        errMsg.includes("DRIVER_ALREADY_LINKED") ||
-        errMsg.includes("409")
-      ) {
+      const isYou = errMsg.toLowerCase().includes("you have already recruited") || errMsg.includes("ALREADY_LINKED_BY_YOU");
+      const isAnother = errMsg.toLowerCase().includes("another promoter") || errMsg.includes("DRIVER_ALREADY_LINKED");
+
+      if (isYou || isAnother || errMsg.toLowerCase().includes("already") || errMsg.includes("409")) {
         // Stop camera and close scanner modal
         if (scannerRef.current) {
           try { await scannerRef.current.stop(); } catch (e) {}
@@ -244,13 +257,15 @@ export default function PromoterDashboard() {
 
         // Open Already Recruited Dialog Box
         setAlreadyRecruitedModal({
-          message: errMsg || "This driver has already been recruited and verified by another promoter.",
+          is_you: isYou,
+          message: errMsg || (isYou ? "You have already recruited this driver." : "This driver has already been recruited and verified by another promoter."),
         });
       } else {
         setScanError(errMsg || "Failed to link driver. Please verify that this driver is registered.");
       }
     } finally {
       setScanLoading(false);
+      isLinkingRef.current = false;
     }
   };
 
@@ -350,8 +365,12 @@ export default function PromoterDashboard() {
   };
 
   const handleSignOut = async () => {
-    await promoterSupabase.auth.signOut();
-    router.push("/refer-earn/login");
+    setIsLoggingOut(true);
+    try {
+      await promoterSupabase.auth.signOut();
+    } finally {
+      router.push("/refer-earn/login");
+    }
   };
 
   if (loading) {
@@ -420,11 +439,6 @@ export default function PromoterDashboard() {
           >
             <Wallet /> Payout History
           </button>
-
-          <div className="admin-nav-section-label">External</div>
-          <Link href="/" className="admin-nav-item" onClick={() => setMobileNavOpen(false)}>
-            <ArrowRight /> Main Website
-          </Link>
         </nav>
       </aside>
 
@@ -468,8 +482,9 @@ export default function PromoterDashboard() {
               {approvalStatus === "approved" ? <CheckCircle2 size={13} /> : <Clock size={13} />}
               {approvalStatus === "approved" ? "Approved" : "Under Review"}
             </span>
-            <button onClick={handleSignOut} className="admin-logout-btn">
-              <LogOut size={14} /> Log out
+            <button onClick={handleSignOut} disabled={isLoggingOut} className="admin-logout-btn">
+              {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : <LogOut size={14} />}
+              <span>{isLoggingOut ? "Logging out…" : "Log out"}</span>
             </button>
           </div>
         </header>
@@ -482,7 +497,7 @@ export default function PromoterDashboard() {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "flex-start",
-              marginBottom: "24px",
+              marginBottom: "16px",
               flexWrap: "wrap",
               gap: "16px",
             }}
@@ -490,13 +505,16 @@ export default function PromoterDashboard() {
             <div>
               <h1 className="admin-page-title">Promoter Dashboard</h1>
               <p className="admin-page-subtitle">
-                Recruit drivers on the field, verify on-boarding QR codes, and earn ₹20 instant rewards per driver.
+                Recruit drivers on the field, verify on-boarding QR codes, and earn 20 Riksho Coins per driver (20 Riksho Coins = ₹20).
               </p>
             </div>
 
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", width: "100%", maxWidth: "380px" }}>
               <button
-                onClick={() => setScannerOpen(true)}
+                onClick={() => {
+                  isLinkingRef.current = false;
+                  setScannerOpen(true);
+                }}
                 className="admin-btn admin-btn-primary"
                 style={{ gap: "8px", flex: 1, minWidth: "140px", justifyContent: "center" }}
               >
@@ -512,6 +530,29 @@ export default function PromoterDashboard() {
                 <Wallet size={16} /> Withdraw Payout
               </button>
             </div>
+          </div>
+
+          {/* Riksho Coin conversion note banner */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "10px 16px",
+              backgroundColor: "#EEF2FF",
+              border: "1px solid #C7D2FE",
+              borderRadius: 12,
+              marginBottom: "24px",
+              fontSize: 13,
+              color: "#3730A3",
+              fontWeight: 600,
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 16 }}>🪙</span>
+            <span>
+              <strong>Coin Conversion:</strong> 20 Riksho Coins = ₹20 (1 Riksho Coin = ₹1). Instant reward credited directly upon scanning a verified driver partner.
+            </span>
           </div>
 
           {/* Stats Grid matching Riksho Admin */}
@@ -634,10 +675,13 @@ export default function PromoterDashboard() {
                   <Users size={36} color="#94a3b8" style={{ margin: "0 auto 12px auto" }} />
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 4 }}>No Driver Recruits Yet</h3>
                   <p style={{ fontSize: 13, color: "#64748b", maxWidth: 360, margin: "0 auto 16px auto" }}>
-                    Scan the QR code on a newly onboarded driver's phone to verify your recruit and earn ₹20 immediately!
+                    Scan the QR code on a newly onboarded driver's phone to verify your recruit and earn 20 Riksho Coins (₹20) immediately!
                   </p>
                   <button
-                    onClick={() => setScannerOpen(true)}
+                    onClick={() => {
+                      isLinkingRef.current = false;
+                      setScannerOpen(true);
+                    }}
                     className="admin-btn admin-btn-primary admin-btn-sm"
                   >
                     Scan First Driver
@@ -651,7 +695,7 @@ export default function PromoterDashboard() {
                         <th>Driver Name</th>
                         <th>Phone Number</th>
                         <th>Date Verified</th>
-                        <th>Reward Amount</th>
+                        <th>Reward (Coins)</th>
                         <th style={{ textAlign: "right" }}>Status</th>
                       </tr>
                     </thead>
@@ -678,7 +722,8 @@ export default function PromoterDashboard() {
                               {new Date(r.created_at).toLocaleDateString()} {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                             </td>
                             <td style={{ fontWeight: 700, color: "#059669" }}>
-                              +₹{(r.reward_amount / 100).toFixed(2)}
+                              <div>+20 Riksho Coins</div>
+                              <div style={{ fontSize: 11, color: "#64748B", fontWeight: 500 }}>₹{(r.reward_amount / 100).toFixed(2)}</div>
                             </td>
                             <td style={{ textAlign: "right" }}>
                               <span className="admin-chip" style={{ backgroundColor: "#ECFDF5", color: "#047857" }}>
@@ -867,9 +912,10 @@ export default function PromoterDashboard() {
 
               <button
                 onClick={handleSignOut}
+                disabled={isLoggingOut}
                 style={{ background: "none", border: "none", color: "#94A3B8", fontSize: 13, cursor: "pointer", padding: "6px" }}
               >
-                Sign out / Log in with another number
+                {isLoggingOut ? "Signing out…" : "Sign out / Log in with another number"}
               </button>
             </div>
           </div>
@@ -901,10 +947,11 @@ export default function PromoterDashboard() {
               </Link>
               <button
                 onClick={handleSignOut}
+                disabled={isLoggingOut}
                 className="admin-btn admin-btn-secondary"
                 style={{ width: "100%", height: 46, justifyContent: "center" }}
               >
-                Sign Out
+                {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : "Sign Out"}
               </button>
             </div>
           </div>
@@ -997,7 +1044,10 @@ export default function PromoterDashboard() {
               )}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px dashed #CBD5E1", paddingTop: 10 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: "#059669" }}>Reward Added:</span>
-                <strong style={{ fontSize: 18, fontWeight: 900, color: "#059669" }}>+₹{(scanSuccessModal.reward_amount / 100).toFixed(2)}</strong>
+                <div style={{ textAlign: "right" }}>
+                  <strong style={{ fontSize: 18, fontWeight: 900, color: "#059669" }}>+20 Riksho Coins</strong>
+                  <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>(Value: ₹{(scanSuccessModal.reward_amount / 100).toFixed(2)})</div>
+                </div>
               </div>
             </div>
 
@@ -1012,6 +1062,7 @@ export default function PromoterDashboard() {
               <button
                 onClick={() => {
                   setScanSuccessModal(null);
+                  isLinkingRef.current = false;
                   setScannerOpen(true);
                 }}
                 className="admin-btn admin-btn-primary"
@@ -1028,20 +1079,51 @@ export default function PromoterDashboard() {
       {alreadyRecruitedModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.7)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
           <div style={{ backgroundColor: "#FFFFFF", borderRadius: 24, border: "1.5px solid #0F172A", maxWidth: 460, width: "100%", padding: 32, textAlign: "center", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)" }}>
-            <div style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: "#FEF3C7", border: "1.5px solid #FDE68A", color: "#D97706", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 18px auto" }}>
-              <AlertCircle size={34} />
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 20,
+                backgroundColor: alreadyRecruitedModal.is_you ? "#ECFDF5" : "#FEF3C7",
+                border: alreadyRecruitedModal.is_you ? "1.5px solid #A7F3D0" : "1.5px solid #FDE68A",
+                color: alreadyRecruitedModal.is_you ? "#059669" : "#D97706",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 18px auto",
+              }}
+            >
+              {alreadyRecruitedModal.is_you ? <CheckCircle2 size={34} /> : <AlertCircle size={34} />}
             </div>
 
             <h3 style={{ fontSize: 22, fontWeight: 900, color: "#0F172A", marginBottom: 8, letterSpacing: "-0.02em" }}>
-              Driver Already Recruited
+              {alreadyRecruitedModal.is_you ? "Already in Your Recruits" : "Driver Already Recruited"}
             </h3>
             <p style={{ fontSize: 13.5, color: "#64748B", lineHeight: 1.5, marginBottom: 20 }}>
-              {alreadyRecruitedModal.message || "This driver has already completed registration with another recruiter. Driver rewards are awarded only once per partner."}
+              {alreadyRecruitedModal.message || (alreadyRecruitedModal.is_you ? "You have already recruited and verified this driver." : "This driver has already completed registration with another recruiter. Driver rewards are awarded only once per partner.")}
             </p>
 
-            <div style={{ backgroundColor: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 14, padding: "14px 16px", marginBottom: 24, fontSize: 13, color: "#92400E", textAlign: "left", display: "flex", gap: 8, alignItems: "flex-start" }}>
-              <Clock size={16} style={{ flexShrink: 0, marginTop: 2, color: "#D97706" }} />
-              <span>Referral bonus cannot be claimed multiple times for the same vehicle or driver account.</span>
+            <div
+              style={{
+                backgroundColor: alreadyRecruitedModal.is_you ? "#F0FDF4" : "#FFFBEB",
+                border: alreadyRecruitedModal.is_you ? "1px solid #BBF7D0" : "1px solid #FDE68A",
+                borderRadius: 14,
+                padding: "14px 16px",
+                marginBottom: 24,
+                fontSize: 13,
+                color: alreadyRecruitedModal.is_you ? "#166534" : "#92400E",
+                textAlign: "left",
+                display: "flex",
+                gap: 8,
+                alignItems: "flex-start",
+              }}
+            >
+              <Clock size={16} style={{ flexShrink: 0, marginTop: 2, color: alreadyRecruitedModal.is_you ? "#059669" : "#D97706" }} />
+              <span>
+                {alreadyRecruitedModal.is_you
+                  ? "You have already earned 20 Riksho Coins (₹20) for this driver. Driver rewards are granted once per unique driver partner."
+                  : "Referral coins cannot be claimed multiple times for the same vehicle or driver account."}
+              </span>
             </div>
 
             <div style={{ display: "flex", gap: 10 }}>
@@ -1055,6 +1137,7 @@ export default function PromoterDashboard() {
               <button
                 onClick={() => {
                   setAlreadyRecruitedModal(null);
+                  isLinkingRef.current = false;
                   setScannerOpen(true);
                 }}
                 className="admin-btn admin-btn-primary"

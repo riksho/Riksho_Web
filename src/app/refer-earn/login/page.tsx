@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { promoterSupabase } from "@/lib/supabaseAdminClient";
-import { AlertCircle, ArrowLeft, ArrowRight } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import "@/styles/portal.css";
 
@@ -16,6 +16,7 @@ export default function PromoterLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [inputError, setInputError] = useState("");
+  const isSubmittingRef = useRef(false);
 
   const handleOtpChange = (index: number, value: string) => {
     if (value.length > 1) {
@@ -30,6 +31,11 @@ export default function PromoterLoginPage() {
 
       const nextIndex = Math.min(index + pastedCode.length, 5);
       inputRefs.current[nextIndex]?.focus();
+
+      // If all 6 digits filled by paste, auto submit
+      if (newOtp.every((d) => d.length === 1)) {
+        triggerVerification(newOtp.join(""));
+      }
       return;
     }
 
@@ -39,6 +45,11 @@ export default function PromoterLoginPage() {
 
     if (value !== "" && index < 5) {
       inputRefs.current[index + 1]?.focus();
+    }
+
+    // Auto submit when 6th digit typed
+    if (value !== "" && index === 5 && newOtp.every((d) => d.length === 1)) {
+      triggerVerification(newOtp.join(""));
     }
   };
 
@@ -50,6 +61,8 @@ export default function PromoterLoginPage() {
 
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || loading) return;
+
     setInputError("");
     setError("");
 
@@ -63,7 +76,9 @@ export default function PromoterLoginPage() {
       ? `+${cleanPhone}`
       : `+91${cleanPhone.slice(-10)}`;
 
+    isSubmittingRef.current = true;
     setLoading(true);
+
     try {
       const { error: signInError } = await promoterSupabase.auth.signInWithOtp({
         phone: formattedPhone,
@@ -73,17 +88,18 @@ export default function PromoterLoginPage() {
 
       setStep("code");
       setOtpArray(["", "", "", "", "", ""]);
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      setTimeout(() => inputRefs.current[0]?.focus(), 150);
     } catch (err: any) {
       setError(err.message || "Failed to send OTP. Please verify your phone number and try again.");
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
   };
 
-  const handleVerifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanCode = otpArray.join("").trim();
+  const triggerVerification = async (codeOverride?: string) => {
+    if (isSubmittingRef.current) return;
+    const cleanCode = (codeOverride || otpArray.join("")).trim();
     if (cleanCode.length !== 6) {
       setError("Please enter the complete 6-digit OTP.");
       return;
@@ -94,6 +110,7 @@ export default function PromoterLoginPage() {
       ? `+${cleanPhone}`
       : `+91${cleanPhone.slice(-10)}`;
 
+    isSubmittingRef.current = true;
     setLoading(true);
     setError("");
 
@@ -104,14 +121,23 @@ export default function PromoterLoginPage() {
         type: "sms",
       });
 
-      if (verifyError) throw verifyError;
+      if (verifyError) {
+        throw verifyError;
+      }
 
+      // Successful verification: navigate directly without toggling loading back to false
+      // to avoid any race conditions or premature error displays.
       router.push("/refer-earn/dashboard");
     } catch (err: any) {
-      setError(err.message || "Invalid OTP code. Please try again.");
-    } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
+      setError(err.message || "Invalid OTP code. Please check SMS and try again.");
     }
+  };
+
+  const handleVerifyCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    triggerVerification();
   };
 
   return (
@@ -132,154 +158,176 @@ export default function PromoterLoginPage() {
         <div className="admin-login-card-wrapper">
           <div className="admin-login-card">
             {/* Left Illustration Panel */}
-          <div
-            className="admin-login-ill"
-            style={{
-              backgroundImage: "url('/images/login_ill_promoter.png')",
-              backgroundSize: "cover",
-              backgroundPosition: "center top",
-              backgroundRepeat: "no-repeat",
-              backgroundColor: "#EEF2FF",
-            }}
-          />
+            <div
+              className="admin-login-ill"
+              style={{
+                backgroundImage: "url('/images/login_ill_promoter.png')",
+                backgroundSize: "cover",
+                backgroundPosition: "center top",
+                backgroundRepeat: "no-repeat",
+                backgroundColor: "#EEF2FF",
+              }}
+            />
 
-          {/* Right Form Area */}
-          <div className="admin-login-form-area">
-            <div style={{ marginBottom: "24px" }}>
-              <h2 className="admin-login-title">Promoter Portal</h2>
-              <p className="admin-login-sub">
-                Sign in or register as a Riksho Brand Promoter using your mobile number.
-              </p>
-            </div>
-
-            {error && (
-              <div className="admin-error-box" style={{ marginBottom: "20px" }}>
-                <AlertCircle size={18} style={{ flexShrink: 0 }} />
-                <span>{error}</span>
+            {/* Right Form Area */}
+            <div className="admin-login-form-area">
+              <div style={{ marginBottom: "24px" }}>
+                <h2 className="admin-login-title">Promoter Portal</h2>
+                <p className="admin-login-sub">
+                  Sign in or register as a Riksho Brand Promoter using your mobile number.
+                </p>
               </div>
-            )}
 
-            {step === "input" ? (
-              <form onSubmit={handleSendCode} noValidate>
-                <div className="admin-field-group">
-                  <label className="admin-field-label">Mobile Phone Number</label>
-                  <div className="admin-input-wrapper">
-                    <div className="admin-phone-prefix">
-                      <span>🇮🇳</span> +91
-                    </div>
-                    <input
-                      type="tel"
-                      placeholder="9876543210"
-                      className="admin-input-enhanced admin-input-phone"
-                      style={inputError ? { borderColor: "#EF4444" } : {}}
-                      value={phone}
-                      onChange={(e) => {
-                        setPhone(e.target.value.replace(/\D/g, ""));
-                        if (inputError) setInputError("");
-                        if (error) setError("");
-                      }}
-                      maxLength={10}
-                      autoFocus
-                      required
-                    />
-                  </div>
-
-                  {inputError && (
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", color: "#EF4444", fontSize: "13px", fontWeight: 600 }}>
-                      <AlertCircle size={14} style={{ flexShrink: 0 }} />
-                      <span>{inputError}</span>
-                    </div>
-                  )}
+              {error && (
+                <div className="admin-error-box" style={{ marginBottom: "20px" }}>
+                  <AlertCircle size={18} style={{ flexShrink: 0 }} />
+                  <span>{error}</span>
                 </div>
+              )}
 
-                <button
-                  type="submit"
-                  className="admin-btn-hero"
-                  disabled={loading || phone.trim().length < 10}
-                >
-                  <span>{loading ? "Sending verification code..." : "Request Promoter OTP"}</span>
-                  <ArrowRight size={18} />
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyCode}>
-                <div className="admin-field-group">
-                  <label className="admin-field-label">
-                    Enter the 6-digit OTP sent to <strong style={{ color: "#0F172A" }}>+91 {phone}</strong>
-                  </label>
-
-                  <div className="admin-otp-group" style={{ marginTop: "12px" }}>
-                    {otpArray.map((digit, index) => (
+              {step === "input" ? (
+                <form onSubmit={handleSendCode} noValidate>
+                  <div className="admin-field-group">
+                    <label className="admin-field-label">Mobile Phone Number</label>
+                    <div className="admin-input-wrapper">
+                      <div className="admin-phone-prefix">
+                        <span>🇮🇳</span> +91
+                      </div>
                       <input
-                        key={index}
-                        ref={(el) => { inputRefs.current[index] = el; }}
-                        type="text"
-                        inputMode="numeric"
-                        className="admin-otp-box"
-                        value={digit}
-                        onChange={(e) => handleOtpChange(index, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                        maxLength={6}
-                        required={index === 0}
+                        type="tel"
+                        placeholder="9876543210"
+                        className="admin-input-enhanced admin-input-phone"
+                        style={inputError ? { borderColor: "#EF4444" } : {}}
+                        value={phone}
+                        onChange={(e) => {
+                          setPhone(e.target.value.replace(/\D/g, ""));
+                          if (inputError) setInputError("");
+                          if (error) setError("");
+                        }}
+                        maxLength={10}
+                        autoFocus
+                        required
                       />
-                    ))}
+                    </div>
+
+                    {inputError && (
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", color: "#EF4444", fontSize: "13px", fontWeight: 600 }}>
+                        <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                        <span>{inputError}</span>
+                      </div>
+                    )}
                   </div>
-                </div>
 
-                <button
-                  type="submit"
-                  className="admin-btn-hero"
-                  disabled={loading || otpArray.join("").length < 6}
-                >
-                  <span>{loading ? "Verifying Credentials…" : "Authenticate & Open Portal"}</span>
-                  <ArrowRight size={18} />
-                </button>
+                  <button
+                    type="submit"
+                    className="admin-btn-hero"
+                    disabled={loading || phone.trim().length < 10}
+                  >
+                    {loading ? (
+                      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
+                        <Loader2 size={18} className="admin-spin" />
+                        <span>Sending OTP…</span>
+                      </span>
+                    ) : (
+                      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+                        <span>Request Promoter OTP</span>
+                        <ArrowRight size={18} />
+                      </span>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyCode}>
+                  <div className="admin-field-group">
+                    <label className="admin-field-label">
+                      Enter the 6-digit OTP sent to <strong style={{ color: "#0F172A" }}>+91 {phone}</strong>
+                    </label>
 
-                <button
-                  type="button"
-                  style={{
-                    width: "100%",
-                    height: "46px",
-                    background: "transparent",
-                    border: "1.5px solid #E2E8F0",
-                    borderRadius: "14px",
-                    color: "#475569",
-                    fontWeight: 700,
-                    fontSize: "14px",
-                    cursor: "pointer",
-                    marginTop: "12px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                    transition: "all 0.15s ease",
-                  }}
-                  onClick={() => setStep("input")}
-                  disabled={loading}
-                >
-                  <ArrowLeft size={16} /> Edit Phone Number
-                </button>
-              </form>
-            )}
+                    <div className="admin-otp-group" style={{ marginTop: "12px" }}>
+                      {otpArray.map((digit, index) => (
+                        <input
+                          key={index}
+                          ref={(el) => { inputRefs.current[index] = el; }}
+                          type="text"
+                          inputMode="numeric"
+                          className="admin-otp-box"
+                          value={digit}
+                          onChange={(e) => handleOtpChange(index, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                          maxLength={6}
+                          required={index === 0}
+                          disabled={loading}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="admin-btn-hero"
+                    disabled={loading || otpArray.join("").length < 6}
+                  >
+                    {loading ? (
+                      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
+                        <Loader2 size={18} className="admin-spin" />
+                        <span>Verifying OTP…</span>
+                      </span>
+                    ) : (
+                      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+                        <span>Verify & Open Dashboard</span>
+                        <ArrowRight size={18} />
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    style={{
+                      width: "100%",
+                      height: "46px",
+                      background: "transparent",
+                      border: "1.5px solid #E2E8F0",
+                      borderRadius: "14px",
+                      color: "#475569",
+                      fontWeight: 700,
+                      fontSize: "14px",
+                      cursor: "pointer",
+                      marginTop: "12px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
+                      transition: "all 0.15s ease",
+                    }}
+                    onClick={() => {
+                      setStep("input");
+                      setError("");
+                    }}
+                    disabled={loading}
+                  >
+                    <ArrowLeft size={16} /> Edit Phone Number
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+
+          {/* Made in India Outside Card */}
+          <div className="portal-outer-made-in-india">
+            <span className="proudly-indian">Proudly Made in India</span>
+            <svg width="20" height="13.5" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: '2px', objectFit: 'cover' }}>
+              <rect width="300" height="66.66" fill="#FF9933"/>
+              <rect y="66.66" width="300" height="66.66" fill="#FFFFFF"/>
+              <rect y="133.33" width="300" height="66.66" fill="#138808"/>
+              <circle cx="150" cy="100" r="24" fill="none" stroke="#000080" strokeWidth="4"/>
+              <line x1="150" y1="76" x2="150" y2="124" stroke="#000080" strokeWidth="2"/>
+              <line x1="126" y1="100" x2="174" y2="100" stroke="#000080" strokeWidth="2"/>
+              <line x1="133" y1="83" x2="167" y2="117" stroke="#000080" strokeWidth="2"/>
+              <line x1="167" y1="83" x2="133" y2="117" stroke="#000080" strokeWidth="2"/>
+            </svg>
           </div>
         </div>
-
-        {/* Made in India Outside Card */}
-        <div className="portal-outer-made-in-india">
-          <span className="proudly-indian">Proudly Made in India</span>
-          <svg width="20" height="13.5" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: '2px', objectFit: 'cover' }}>
-            <rect width="300" height="66.66" fill="#FF9933"/>
-            <rect y="66.66" width="300" height="66.66" fill="#FFFFFF"/>
-            <rect y="133.33" width="300" height="66.66" fill="#138808"/>
-            <circle cx="150" cy="100" r="24" fill="none" stroke="#000080" strokeWidth="4"/>
-            <line x1="150" y1="76" x2="150" y2="124" stroke="#000080" strokeWidth="2"/>
-            <line x1="126" y1="100" x2="174" y2="100" stroke="#000080" strokeWidth="2"/>
-            <line x1="133" y1="83" x2="167" y2="117" stroke="#000080" strokeWidth="2"/>
-            <line x1="167" y1="83" x2="133" y2="117" stroke="#000080" strokeWidth="2"/>
-          </svg>
-        </div>
       </div>
-    </div>
     </div>
   );
 }
