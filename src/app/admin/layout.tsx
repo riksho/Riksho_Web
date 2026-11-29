@@ -22,6 +22,8 @@ import {
   Building2,
   Store,
   UserCheck,
+  Package,
+  MapPin,
 } from "lucide-react";
 import "@/styles/portal.css";
 

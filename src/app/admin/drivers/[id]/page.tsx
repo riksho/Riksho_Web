@@ -94,12 +94,6 @@ export default function DriverDetail() {
               <span className="admin-info-value">{driver.phone}</span>
             </div>
             <div className="admin-info-row">
-              <span className="admin-info-label">License Number</span>
-              <span className="admin-info-value" style={{ fontFamily: "monospace", fontSize: "16px" }}>
-                {driver.license_no}
-              </span>
-            </div>
-            <div className="admin-info-row">
               <span className="admin-info-label">Registered On</span>
               <span className="admin-info-value">{new Date(driver.created_at).toLocaleString()}</span>
             </div>

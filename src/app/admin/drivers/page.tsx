@@ -124,7 +124,7 @@ function DriversListContent() {
                   <tr key={driver.id} onClick={() => router.push(`/admin/drivers/${driver.id}`)}>
                     <td>
                       <div className="admin-cell-title">{driver.name}</div>
-                      <div className="admin-cell-sub">DL {driver.license_no}</div>
+                      <div className="admin-cell-sub">Joined {new Date(driver.created_at).toLocaleDateString()}</div>
                     </td>
                     <td className="admin-cell-mono">{driver.phone}</td>
                     <td>
