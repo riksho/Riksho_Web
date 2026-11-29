@@ -16,8 +16,13 @@ import {
   CreditCard,
   Sparkles,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Eye,
   ShieldCheck,
   Loader2,
+  Phone,
+  UserCheck,
 } from "lucide-react";
 
 export default function AdminPromotersPage() {
@@ -29,6 +34,13 @@ export default function AdminPromotersPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // Expandable row & pagination states
+  const [expandedPromoterId, setExpandedPromoterId] = useState<string | null>(null);
+  const [promoterPage, setPromoterPage] = useState(0);
+  const PROMOTERS_PER_PAGE = 10;
+  const [recruitPages, setRecruitPages] = useState<Record<string, number>>({});
+  const RECRUITS_PER_PAGE = 5;
 
   // Modal State for Rejecting Promoter
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
@@ -279,98 +291,429 @@ export default function AdminPromotersPage() {
                     </td>
                   </tr>
                 ) : (
-                  promoters.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <div style={{ fontWeight: 600, color: "#111827" }}>{p.name || "Unnamed"}</div>
-                        <div style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{p.phone}</div>
-                      </td>
-                      <td>
-                        {p.approval_status === "approved" && (
-                          <span style={{ padding: "3px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, backgroundColor: "#dcfce7", color: "#15803d" }}>
-                            Approved
-                          </span>
-                        )}
-                        {p.approval_status === "pending" && (
-                          <span style={{ padding: "3px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, backgroundColor: "#fef3c7", color: "#b45309" }}>
-                            Pending
-                          </span>
-                        )}
-                        {p.approval_status === "rejected" && (
-                          <span style={{ padding: "3px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, backgroundColor: "#fee2e2", color: "#b91c1c" }}>
-                            Rejected
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ fontWeight: 600 }}>{p.total_recruits || 0}</td>
-                      <td style={{ color: "#059669", fontWeight: 600 }}>₹{((p.total_earnings || 0) / 100).toFixed(2)}</td>
-                      <td style={{ fontWeight: 600 }}>₹{((p.available_balance || 0) / 100).toFixed(2)}</td>
-                      <td style={{ fontSize: 12, color: "#6b7280" }}>{new Date(p.created_at).toLocaleDateString()}</td>
-                      <td style={{ textAlign: "right" }}>
-                        {p.approval_status === "pending" && (
-                          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                            <button
-                              onClick={() => handleApprovePromoter(p.id)}
-                              disabled={actionLoading}
-                              style={{
-                                padding: "4px 10px",
-                                borderRadius: 6,
-                                fontSize: 12,
-                                fontWeight: 600,
-                                backgroundColor: "#4f46e5",
-                                color: "#fff",
-                                border: "none",
-                                cursor: "pointer",
-                              }}
-                            >
-                              Approve
-                            </button>
-                            <button
-                              onClick={() => { setSelectedPromoterId(p.id); setRejectModalOpen(true); }}
-                              disabled={actionLoading}
-                              style={{
-                                padding: "4px 10px",
-                                borderRadius: 6,
-                                fontSize: 12,
-                                fontWeight: 600,
-                                backgroundColor: "#fee2e2",
-                                color: "#b91c1c",
-                                border: "none",
-                                cursor: "pointer",
-                              }}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        )}
-                        {p.approval_status === "approved" && (
-                          <span style={{ fontSize: 12, color: "#059669" }}>Active</span>
-                        )}
-                        {p.approval_status === "rejected" && (
-                          <button
-                            onClick={() => handleApprovePromoter(p.id)}
-                            disabled={actionLoading}
-                            style={{
-                              padding: "4px 10px",
-                              borderRadius: 6,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              backgroundColor: "#f3f4f6",
-                              color: "#374151",
-                              border: "1px solid #d1d5db",
-                              cursor: "pointer",
-                            }}
-                          >
-                            Re-approve
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                  promoters
+                    .slice(promoterPage * PROMOTERS_PER_PAGE, (promoterPage + 1) * PROMOTERS_PER_PAGE)
+                    .map((p) => {
+                      const isExpanded = expandedPromoterId === p.id;
+                      const recruitsList = p.recruits_list || [];
+                      const totalRecruitsCount = recruitsList.length || p.total_recruits || 0;
+                      const curSubPage = recruitPages[p.id] || 0;
+                      const totalSubPages = Math.ceil(recruitsList.length / RECRUITS_PER_PAGE) || 1;
+                      const paginatedRecruits = recruitsList.slice(
+                        curSubPage * RECRUITS_PER_PAGE,
+                        (curSubPage + 1) * RECRUITS_PER_PAGE
+                      );
+
+                      return (
+                        <tr key={p.id} style={{ borderBottom: isExpanded ? "none" : "1px solid var(--admin-border, #E5E7EB)" }}>
+                          <td>
+                            <div style={{ fontWeight: 600, color: "#111827" }}>{p.name || "Unnamed"}</div>
+                            <div style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{p.phone}</div>
+                          </td>
+                          <td>
+                            {p.approval_status === "approved" && (
+                              <span style={{ padding: "3px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, backgroundColor: "#dcfce7", color: "#15803d" }}>
+                                Approved
+                              </span>
+                            )}
+                            {p.approval_status === "pending" && (
+                              <span style={{ padding: "3px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, backgroundColor: "#fef3c7", color: "#b45309" }}>
+                                Pending
+                              </span>
+                            )}
+                            {p.approval_status === "rejected" && (
+                              <span style={{ padding: "3px 8px", borderRadius: 12, fontSize: 11, fontWeight: 600, backgroundColor: "#fee2e2", color: "#b91c1c" }}>
+                                Rejected
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ fontWeight: 600 }}>{totalRecruitsCount}</td>
+                          <td style={{ color: "#059669", fontWeight: 600 }}>₹{((p.total_earnings || 0) / 100).toFixed(2)}</td>
+                          <td style={{ fontWeight: 600 }}>₹{((p.available_balance || 0) / 100).toFixed(2)}</td>
+                          <td style={{ fontSize: 12, color: "#6b7280" }}>{new Date(p.created_at).toLocaleDateString()}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
+                              {p.approval_status === "pending" && (
+                                <>
+                                  <button
+                                    onClick={() => handleApprovePromoter(p.id)}
+                                    disabled={actionLoading}
+                                    style={{
+                                      padding: "4px 10px",
+                                      borderRadius: 6,
+                                      fontSize: 12,
+                                      fontWeight: 600,
+                                      backgroundColor: "#4f46e5",
+                                      color: "#fff",
+                                      border: "none",
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    onClick={() => { setSelectedPromoterId(p.id); setRejectModalOpen(true); }}
+                                    disabled={actionLoading}
+                                    style={{
+                                      padding: "4px 10px",
+                                      borderRadius: 6,
+                                      fontSize: 12,
+                                      fontWeight: 600,
+                                      backgroundColor: "#fee2e2",
+                                      color: "#b91c1c",
+                                      border: "none",
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                              {p.approval_status === "rejected" && (
+                                <button
+                                  onClick={() => handleApprovePromoter(p.id)}
+                                  disabled={actionLoading}
+                                  style={{
+                                    padding: "4px 10px",
+                                    borderRadius: 6,
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    backgroundColor: "#f3f4f6",
+                                    color: "#374151",
+                                    border: "1px solid #d1d5db",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Re-approve
+                                </button>
+                              )}
+
+                              {/* View More / Recruits Sheet Toggle Button */}
+                              <button
+                                onClick={() => setExpandedPromoterId(isExpanded ? null : p.id)}
+                                style={{
+                                  padding: "5px 11px",
+                                  borderRadius: 7,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  border: isExpanded ? "1px solid #4f46e5" : "1px solid #d1d5db",
+                                  backgroundColor: isExpanded ? "#EEF2FF" : "#ffffff",
+                                  color: isExpanded ? "#4338CA" : "#374151",
+                                  cursor: "pointer",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  transition: "all 0.15s ease",
+                                }}
+                              >
+                                <Eye size={13} />
+                                {isExpanded ? "Collapse" : "View More"}
+                                {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                 )}
               </tbody>
             </table>
           </div>
+
+          {/* Expanded Sub-sheet for Selected Promoter */}
+          {expandedPromoterId && (() => {
+            const currentPromoter = promoters.find((p) => p.id === expandedPromoterId);
+            if (!currentPromoter) return null;
+            const recruitsList = currentPromoter.recruits_list || [];
+            const curSubPage = recruitPages[currentPromoter.id] || 0;
+            const totalSubPages = Math.ceil(recruitsList.length / RECRUITS_PER_PAGE) || 1;
+            const paginatedRecruits = recruitsList.slice(
+              curSubPage * RECRUITS_PER_PAGE,
+              (curSubPage + 1) * RECRUITS_PER_PAGE
+            );
+
+            return (
+              <div
+                style={{
+                  margin: "12px 16px 20px",
+                  padding: "16px 20px",
+                  backgroundColor: "#F8FAFC",
+                  borderRadius: "12px",
+                  border: "1.5px solid #E2E8F0",
+                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+                }}
+              >
+                {/* Sub-sheet Header */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
+                        Recruited Drivers for {currentPromoter.name || "Promoter"}
+                      </span>
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 10,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          backgroundColor: "#E2E8F0",
+                          color: "#334155",
+                        }}
+                      >
+                        Total Drivers: {recruitsList.length}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: 12, color: "#64748B" }}>
+                      Registered phone: {currentPromoter.phone}
+                    </span>
+                  </div>
+
+                  <button
+                    onClick={() => setExpandedPromoterId(null)}
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: 6,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      backgroundColor: "#FFFFFF",
+                      border: "1px solid #CBD5E1",
+                      color: "#475569",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    <X size={13} /> Close
+                  </button>
+                </div>
+
+                {/* Sub-sheet Table */}
+                {recruitsList.length === 0 ? (
+                  <div style={{ padding: "24px 0", textAlign: "center", color: "#64748B", fontSize: 13 }}>
+                    No drivers have been registered under this promoter yet.
+                  </div>
+                ) : (
+                  <div style={{ overflowX: "auto", backgroundColor: "#FFFFFF", borderRadius: 8, border: "1px solid #E2E8F0" }}>
+                    <table style={{ width: "100%", textAlign: "left", borderCollapse: "collapse", fontSize: 13 }}>
+                      <thead>
+                        <tr style={{ backgroundColor: "#F1F5F9", borderBottom: "1px solid #E2E8F0" }}>
+                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>DRIVER NAME</th>
+                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>DRIVER PHONE</th>
+                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>RECRUITED DATE</th>
+                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>TAG</th>
+                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>REWARD</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paginatedRecruits.map((r: any) => {
+                          const isLate = r.is_late || r.driver_name?.includes("[LATE]") || r.driver_name?.includes("[TEST]");
+                          const displayName = r.clean_driver_name || (r.driver_name || "").replace(/\[LATE\]/gi, "").replace(/\[TEST\]/gi, "").trim() || "Driver Partner";
+                          const formattedDate = r.created_at
+                            ? new Date(r.created_at).toLocaleString([], {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "—";
+
+                          return (
+                            <tr key={r.id || r.driver_id} style={{ borderBottom: "1px solid #F1F5F9" }}>
+                              <td style={{ padding: "10px 14px", fontWeight: 600, color: "#0F172A" }}>
+                                {displayName}
+                              </td>
+                              <td style={{ padding: "10px 14px", fontFamily: "monospace", color: "#334155" }}>
+                                {r.driver_phone}
+                              </td>
+                              <td style={{ padding: "10px 14px", color: "#64748B", fontSize: 12 }}>
+                                {formattedDate}
+                              </td>
+                              <td style={{ padding: "10px 14px" }}>
+                                {isLate ? (
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 4,
+                                      padding: "3px 8px",
+                                      borderRadius: 6,
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      backgroundColor: "#FEF2F2",
+                                      color: "#DC2626",
+                                      border: "1px solid #FECACA",
+                                    }}
+                                  >
+                                    LATE
+                                  </span>
+                                ) : (
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 4,
+                                      padding: "3px 8px",
+                                      borderRadius: 6,
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      backgroundColor: "#F0FDF4",
+                                      color: "#16A34A",
+                                      border: "1px solid #BBF7D0",
+                                    }}
+                                  >
+                                    ON-TIME
+                                  </span>
+                                )}
+                              </td>
+                              <td style={{ padding: "10px 14px", fontWeight: 600, color: "#059669" }}>
+                                20 Coins (₹20.00)
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+
+                    {/* Pagination of 5 for Recruits */}
+                    {totalSubPages > 1 && (
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          padding: "10px 14px",
+                          borderTop: "1px solid #E2E8F0",
+                          backgroundColor: "#F8FAFC",
+                          fontSize: 12,
+                          color: "#64748B",
+                        }}
+                      >
+                        <span>
+                          Showing {curSubPage * RECRUITS_PER_PAGE + 1}–
+                          {Math.min((curSubPage + 1) * RECRUITS_PER_PAGE, recruitsList.length)} of {recruitsList.length} drivers
+                        </span>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            onClick={() =>
+                              setRecruitPages((prev) => ({
+                                ...prev,
+                                [currentPromoter.id]: Math.max(0, curSubPage - 1),
+                              }))
+                            }
+                            disabled={curSubPage === 0}
+                            style={{
+                              padding: "4px 8px",
+                              borderRadius: 4,
+                              border: "1px solid #CBD5E1",
+                              backgroundColor: "#FFFFFF",
+                              cursor: curSubPage === 0 ? "not-allowed" : "pointer",
+                              opacity: curSubPage === 0 ? 0.5 : 1,
+                              fontSize: 12,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Prev
+                          </button>
+                          <span style={{ padding: "4px 8px", fontWeight: 700 }}>
+                            {curSubPage + 1} / {totalSubPages}
+                          </span>
+                          <button
+                            onClick={() =>
+                              setRecruitPages((prev) => ({
+                                ...prev,
+                                [currentPromoter.id]: Math.min(totalSubPages - 1, curSubPage + 1),
+                              }))
+                            }
+                            disabled={curSubPage >= totalSubPages - 1}
+                            style={{
+                              padding: "4px 8px",
+                              borderRadius: 4,
+                              border: "1px solid #CBD5E1",
+                              backgroundColor: "#FFFFFF",
+                              cursor: curSubPage >= totalSubPages - 1 ? "not-allowed" : "pointer",
+                              opacity: curSubPage >= totalSubPages - 1 ? 0.5 : 1,
+                              fontSize: 12,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Pagination of 10 for Main Promoters Table */}
+          {promoters.length > PROMOTERS_PER_PAGE && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "14px 20px",
+                borderTop: "1px solid var(--admin-border, #E5E7EB)",
+                backgroundColor: "#FFFFFF",
+                fontSize: 13,
+                color: "#6B7280",
+              }}
+            >
+              <span>
+                Showing {promoterPage * PROMOTERS_PER_PAGE + 1}–
+                {Math.min((promoterPage + 1) * PROMOTERS_PER_PAGE, promoters.length)} of {promoters.length} promoters
+              </span>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button
+                  onClick={() => setPromoterPage((p) => Math.max(0, p - 1))}
+                  disabled={promoterPage === 0}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 6,
+                    border: "1px solid #D1D5DB",
+                    backgroundColor: "#FFFFFF",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: promoterPage === 0 ? "not-allowed" : "pointer",
+                    opacity: promoterPage === 0 ? 0.5 : 1,
+                  }}
+                >
+                  Previous
+                </button>
+                <span style={{ fontWeight: 700, color: "#111827" }}>
+                  Page {promoterPage + 1} of {Math.ceil(promoters.length / PROMOTERS_PER_PAGE)}
+                </span>
+                <button
+                  onClick={() =>
+                    setPromoterPage((p) =>
+                      Math.min(Math.ceil(promoters.length / PROMOTERS_PER_PAGE) - 1, p + 1)
+                    )
+                  }
+                  disabled={promoterPage >= Math.ceil(promoters.length / PROMOTERS_PER_PAGE) - 1}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 6,
+                    border: "1px solid #D1D5DB",
+                    backgroundColor: "#FFFFFF",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor:
+                      promoterPage >= Math.ceil(promoters.length / PROMOTERS_PER_PAGE) - 1
+                        ? "not-allowed"
+                        : "pointer",
+                    opacity:
+                      promoterPage >= Math.ceil(promoters.length / PROMOTERS_PER_PAGE) - 1 ? 0.5 : 1,
+                  }}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -109,20 +109,20 @@ export default function PushNotificationsPage() {
     quickTarget: "all_users" | "riders" | "drivers" | "dusmint_all" | "dusmint_partners" | "dusmint_customers" | "dusmint_leads"
   ) => {
     const timestamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const targetLabelMap: Record<string, string> = {
-      all_users: "All Riksho Users",
+    const appNameMap: Record<string, string> = {
+      all_users: "All Riksho Apps",
       riders: "Riksho Riders",
-      drivers: "Riksho Drivers",
+      drivers: "Riksho Buddy",
       dusmint_all: "DusMint All",
-      dusmint_partners: "DusMint Partners",
-      dusmint_customers: "DusMint Customers",
+      dusmint_partners: "DusMint Partner",
+      dusmint_customers: "DusMint Customer",
       dusmint_leads: "DusMint Leads",
     };
-    const targetLabel = targetLabelMap[quickTarget] || quickTarget;
+    const appName = appNameMap[quickTarget] || "Riksho";
 
     setPendingPayload({
-      title: `🧪 ${quickTarget.startsWith("dusmint") ? "DusMint" : "Riksho"} Test Alert (${targetLabel})`,
-      body: `Test broadcast dispatched to ${targetLabel.toLowerCase()} at ${timestamp}. Push pipeline is active!`,
+      title: `${appName} Test`,
+      body: `Test message from ${appName} at ${timestamp}.`,
       imageUrl: undefined,
       target: quickTarget,
     });
@@ -204,19 +204,19 @@ export default function PushNotificationsPage() {
   const getTargetBadge = (targetStr: string) => {
     switch (targetStr) {
       case "drivers":
-        return { label: "Drivers Only", bg: "#ECFDF5", color: "#059669", border: "#A7F3D0" };
+        return { label: "Drivers Only", bg: "#F1F5F9", color: "#0F172A", border: "#E2E8F0" };
       case "riders":
-        return { label: "Riders Only", bg: "#EEF2FF", color: "#4338CA", border: "#C7D2FE" };
+        return { label: "Riders Only", bg: "#F8FAFC", color: "#334155", border: "#E2E8F0" };
       case "dusmint_partners":
-        return { label: "DusMint Partners", bg: "#E8F5EC", color: "#047A36", border: "#BBF7D0" };
+        return { label: "DusMint Partners", bg: "#F0FDF4", color: "#166534", border: "#DCFCE7" };
       case "dusmint_customers":
-        return { label: "DusMint Customers", bg: "#F0FDF4", color: "#16A34A", border: "#86EFAC" };
+        return { label: "DusMint Customers", bg: "#F0FDF4", color: "#166534", border: "#DCFCE7" };
       case "dusmint_leads":
-        return { label: "DusMint Leads (Drop-offs)", bg: "#FEF3C7", color: "#B45309", border: "#FDE68A" };
+        return { label: "DusMint Leads", bg: "#FFFBEB", color: "#92400E", border: "#FEF3C7" };
       case "dusmint_all":
-        return { label: "DusMint (All)", bg: "#ECFDF5", color: "#065F46", border: "#6EE7B7" };
+        return { label: "DusMint (All)", bg: "#F0FDF4", color: "#166534", border: "#DCFCE7" };
       default:
-        return { label: "All Users", bg: "#F5F3FF", color: "#7C3AED", border: "#DDD6FE" };
+        return { label: "All Users", bg: "#F1F5F9", color: "#0F172A", border: "#E2E8F0" };
     }
   };
 
@@ -234,109 +234,38 @@ export default function PushNotificationsPage() {
         </div>
 
         {/* Quick Test Action Buttons */}
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <span style={{ fontSize: "12px", fontWeight: "700", color: "var(--admin-muted-soft)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span style={{ fontSize: "11px", fontWeight: "700", color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px" }}>
             Quick Test:
           </span>
-          <button
-            onClick={() => openQuickTestModal("riders")}
-            style={{
-              padding: "8px 14px",
-              backgroundColor: "#EEF2FF",
-              color: "#4338CA",
-              border: "1px solid #C7D2FE",
-              borderRadius: "8px",
-              fontSize: "13px",
-              fontWeight: "600",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <FlaskConical size={14} /> Test Riders
-          </button>
-
-          <button
-            onClick={() => openQuickTestModal("drivers")}
-            style={{
-              padding: "8px 14px",
-              backgroundColor: "#ECFDF5",
-              color: "#059669",
-              border: "1px solid #A7F3D0",
-              borderRadius: "8px",
-              fontSize: "13px",
-              fontWeight: "600",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <FlaskConical size={14} /> Test Drivers
-          </button>
-
-          <button
-            onClick={() => openQuickTestModal("all_users")}
-            style={{
-              padding: "8px 14px",
-              backgroundColor: "#F5F3FF",
-              color: "#7C3AED",
-              border: "1px solid #DDD6FE",
-              borderRadius: "8px",
-              fontSize: "13px",
-              fontWeight: "600",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <FlaskConical size={14} /> Test Both
-          </button>
-
-          <button
-            onClick={() => openQuickTestModal("dusmint_partners")}
-            style={{
-              padding: "8px 14px",
-              backgroundColor: "#E8F5EC",
-              color: "#047A36",
-              border: "1px solid #BBF7D0",
-              borderRadius: "8px",
-              fontSize: "13px",
-              fontWeight: "600",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <FlaskConical size={14} /> Test DusMint Partner
-          </button>
-
-          <button
-            onClick={() => openQuickTestModal("dusmint_customers")}
-            style={{
-              padding: "8px 14px",
-              backgroundColor: "#F0FDF4",
-              color: "#16A34A",
-              border: "1px solid #86EFAC",
-              borderRadius: "8px",
-              fontSize: "13px",
-              fontWeight: "600",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <FlaskConical size={14} /> Test DusMint Customer
-          </button>
+          {[
+            { target: "riders" as const, label: "Riders" },
+            { target: "drivers" as const, label: "Drivers" },
+            { target: "all_users" as const, label: "All Users" },
+            { target: "dusmint_partners" as const, label: "DusMint Partner" },
+            { target: "dusmint_customers" as const, label: "DusMint Customer" },
+          ].map((item) => (
+            <button
+              key={item.target}
+              onClick={() => openQuickTestModal(item.target)}
+              style={{
+                padding: "6px 12px",
+                backgroundColor: "#FFFFFF",
+                color: "#1E293B",
+                border: "1px solid #CBD5E1",
+                borderRadius: "8px",
+                fontSize: "12px",
+                fontWeight: "600",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                transition: "all 0.15s ease",
+              }}
+            >
+              <FlaskConical size={13} color="#64748B" /> Test {item.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -504,13 +433,13 @@ export default function PushNotificationsPage() {
               disabled={!title.trim() || !body.trim()}
               style={{
                 width: "100%",
-                padding: "14px",
-                backgroundColor: "#4338CA",
+                padding: "13px",
+                backgroundColor: "#0F172A",
                 color: "white",
                 border: "none",
                 borderRadius: "10px",
                 fontWeight: "700",
-                fontSize: "15px",
+                fontSize: "14px",
                 cursor: !title.trim() || !body.trim() ? "not-allowed" : "pointer",
                 opacity: !title.trim() || !body.trim() ? 0.6 : 1,
                 display: "flex",
@@ -518,11 +447,10 @@ export default function PushNotificationsPage() {
                 alignItems: "center",
                 gap: "8px",
                 marginTop: "6px",
-                boxShadow: "0 4px 12px rgba(67, 56, 202, 0.25)",
                 transition: "all 0.15s ease",
               }}
             >
-              <Send size={16} /> Broadcast Notification
+              <Send size={15} /> Broadcast Notification
             </button>
           </form>
         </div>
@@ -853,24 +781,24 @@ export default function PushNotificationsPage() {
               <div>
                 <div
                   style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "14px",
-                    backgroundColor: modalType === "test" ? "#F5F3FF" : "#EEF2FF",
+                    width: "44px",
+                    height: "44px",
+                    borderRadius: "12px",
+                    backgroundColor: "#F1F5F9",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     marginBottom: "16px",
-                    border: `1px solid ${modalType === "test" ? "#DDD6FE" : "#E0E7FF"}`,
+                    border: "1px solid #E2E8F0",
                   }}
                 >
-                  {modalType === "test" ? <FlaskConical size={24} color="#7C3AED" /> : <Send size={24} color="#4338CA" />}
+                  {modalType === "test" ? <FlaskConical size={20} color="#0F172A" /> : <Send size={20} color="#0F172A" />}
                 </div>
 
-                <h3 style={{ fontSize: "19px", fontWeight: "800", color: "#111827", marginBottom: "6px" }}>
+                <h3 style={{ fontSize: "18px", fontWeight: "800", color: "#111827", marginBottom: "6px" }}>
                   {modalType === "test" ? "Send Test Broadcast?" : "Confirm Broadcast"}
                 </h3>
-                <p style={{ fontSize: "14px", color: "#6B7280", marginBottom: "18px" }}>
+                <p style={{ fontSize: "13px", color: "#6B7280", marginBottom: "18px" }}>
                   This will dispatch an instant push notification to the selected audience.
                 </p>
 
@@ -878,15 +806,15 @@ export default function PushNotificationsPage() {
                 {pendingPayload && (
                   <div
                     style={{
-                      backgroundColor: "#F9FAFB",
+                      backgroundColor: "#F8FAFC",
                       borderRadius: "12px",
                       padding: "14px 16px",
-                      border: "1px solid #E5E7EB",
-                      marginBottom: "24px",
+                      border: "1px solid #E2E8F0",
+                      marginBottom: "20px",
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                      <span style={{ fontSize: "11px", fontWeight: "700", color: "#9CA3AF", textTransform: "uppercase" }}>
+                      <span style={{ fontSize: "11px", fontWeight: "700", color: "#94A3B8", textTransform: "uppercase" }}>
                         Audience Target
                       </span>
                       {(() => {
@@ -909,10 +837,10 @@ export default function PushNotificationsPage() {
                       })()}
                     </div>
 
-                    <div style={{ fontWeight: "700", color: "#111827", fontSize: "14px", marginBottom: "4px" }}>
+                    <div style={{ fontWeight: "700", color: "#0F172A", fontSize: "14px", marginBottom: "4px" }}>
                       {pendingPayload.title}
                     </div>
-                    <div style={{ color: "#4B5563", fontSize: "13px", lineHeight: "1.4" }}>
+                    <div style={{ color: "#475569", fontSize: "13px", lineHeight: "1.4" }}>
                       {pendingPayload.body}
                     </div>
                   </div>
@@ -924,13 +852,13 @@ export default function PushNotificationsPage() {
                     disabled={actionLoading}
                     style={{
                       flex: 1,
-                      padding: "12px",
+                      padding: "11px",
                       borderRadius: "10px",
-                      border: "1px solid #D1D5DB",
+                      border: "1px solid #CBD5E1",
                       backgroundColor: "white",
-                      fontSize: "14px",
+                      fontSize: "13px",
                       fontWeight: "600",
-                      color: "#374151",
+                      color: "#334155",
                       cursor: "pointer",
                     }}
                   >
@@ -941,22 +869,22 @@ export default function PushNotificationsPage() {
                     disabled={actionLoading}
                     style={{
                       flex: 1.3,
-                      padding: "12px",
+                      padding: "11px",
                       borderRadius: "10px",
                       border: "none",
-                      backgroundColor: modalType === "test" ? "#7C3AED" : "#4338CA",
-                      fontSize: "14px",
+                      backgroundColor: "#0F172A",
+                      fontSize: "13px",
                       fontWeight: "700",
                       color: "white",
                       cursor: actionLoading ? "not-allowed" : "pointer",
-                      boxShadow: `0 4px 12px ${modalType === "test" ? "rgba(124, 58, 237, 0.25)" : "rgba(67, 56, 202, 0.25)"}`,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                       gap: "6px",
+                      transition: "all 0.15s ease",
                     }}
                   >
-                    {actionLoading ? "Sending..." : <><Send size={15} /> Confirm & Send</>}
+                    {actionLoading ? "Sending..." : <><Send size={14} /> Confirm & Send</>}
                   </button>
                 </div>
               </div>
