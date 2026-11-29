@@ -8,12 +8,14 @@ import {
   Phone,
   MapPin,
   ExternalLink,
-  CheckCircle2,
-  AlertTriangle,
   RefreshCw,
-  ShoppingBag,
   CreditCard,
   Building,
+  X,
+  MessageCircle,
+  Eye,
+  Calendar,
+  Star,
 } from "lucide-react";
 
 interface DusmintPartner {
@@ -41,6 +43,7 @@ export default function DusmintPartnersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedPartner, setSelectedPartner] = useState<DusmintPartner | null>(null);
 
   const fetchPartners = async () => {
     try {
@@ -82,6 +85,17 @@ export default function DusmintPartnersPage() {
     fetchPartners();
   }, [statusFilter]);
 
+  // Handle ESC key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedPartner(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     fetchPartners();
@@ -109,18 +123,6 @@ export default function DusmintPartnersPage() {
             <h1 className="admin-page-title" style={{ fontSize: "24px", fontWeight: "800", color: "var(--admin-ink)" }}>
               DusMint Partners
             </h1>
-            <span
-              style={{
-                backgroundColor: "#E8F5EC",
-                color: "#047A36",
-                padding: "3px 10px",
-                borderRadius: "12px",
-                fontSize: "12px",
-                fontWeight: "700",
-              }}
-            >
-              Quick Commerce
-            </span>
           </div>
           <p className="admin-page-subtitle" style={{ color: "var(--admin-muted)" }}>
             Verified mandi stores, vegetable sellers, and local partners fulfilled via DusMint.
@@ -243,19 +245,19 @@ export default function DusmintPartnersPage() {
               <thead>
                 <tr style={{ backgroundColor: "#F9FAFB" }}>
                   <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)" }}>
-                    SHOP & CATEGORY
+                    SHOP NAME
                   </th>
                   <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)" }}>
-                    OWNER / CONTACT
+                    OWNER NAME
                   </th>
                   <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)" }}>
-                    LOCATION & CLUSTER
+                    OWNER CONTACT
                   </th>
                   <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)" }}>
-                    PAYOUT (UPI)
+                    PAYMENT ID
                   </th>
-                  <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)" }}>
-                    STATUS
+                  <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)", textAlign: "right" }}>
+                    ACTIONS
                   </th>
                 </tr>
               </thead>
@@ -279,174 +281,390 @@ export default function DusmintPartnersPage() {
                     </td>
                   </tr>
                 ) : (
-                  partners.map((p) => (
-                    <tr key={p.id} style={{ borderBottom: "1px solid var(--admin-border)" }}>
-                      {/* Shop Name & Category */}
-                      <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                          {p.shopPhotos && p.shopPhotos.length > 0 ? (
-                            <img
-                              src={p.shopPhotos[0]}
-                              alt={p.name}
-                              style={{ width: "42px", height: "42px", borderRadius: "8px", objectFit: "cover" }}
-                            />
-                          ) : (
+                  partners.map((p) => {
+                    const cleanPhone = (p.ownerPhone || "").replace(/\D/g, "");
+                    return (
+                      <tr key={p.id} style={{ borderBottom: "1px solid var(--admin-border)" }}>
+                        {/* 1. Shop Name */}
+                        <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                          <span style={{ fontWeight: "700", color: "var(--admin-ink)", fontSize: "14px" }}>
+                            {p.name}
+                          </span>
+                        </td>
+
+                        {/* 2. Owner Name */}
+                        <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                          <span style={{ fontWeight: "600", color: "var(--admin-ink)", fontSize: "13px" }}>
+                            {p.ownerName}
+                          </span>
+                        </td>
+
+                        {/* 3. Owner Contact */}
+                        <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                            <a
+                              href={`tel:${p.ownerPhone}`}
+                              style={{
+                                fontSize: "13px",
+                                color: "#2563EB",
+                                fontWeight: "600",
+                                textDecoration: "none",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
+                              }}
+                            >
+                              <Phone size={12} /> {p.ownerPhone}
+                            </a>
+                            {cleanPhone && (
+                              <a
+                                href={`https://wa.me/${cleanPhone}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{
+                                  fontSize: "11px",
+                                  backgroundColor: "#DCFCE7",
+                                  color: "#16A34A",
+                                  padding: "2px 8px",
+                                  borderRadius: "6px",
+                                  fontWeight: "700",
+                                  textDecoration: "none",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "3px",
+                                }}
+                              >
+                                <MessageCircle size={11} /> WhatsApp
+                              </a>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 4. Payment ID */}
+                        <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
+                          {p.payoutVpa ? (
                             <div
                               style={{
-                                width: "42px",
-                                height: "42px",
-                                borderRadius: "8px",
-                                backgroundColor: "#F3F4F6",
-                                display: "flex",
+                                display: "inline-flex",
                                 alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <ShoppingBag size={20} color="#9CA3AF" />
-                            </div>
-                          )}
-                          <div>
-                            <div style={{ fontWeight: "700", color: "var(--admin-ink)", fontSize: "14px" }}>
-                              {p.name}
-                            </div>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                marginTop: "3px",
-                                fontSize: "11px",
+                                gap: "6px",
+                                padding: "4px 10px",
+                                backgroundColor: "#F8FAFC",
+                                borderRadius: "6px",
+                                border: "1px solid #E2E8F0",
+                                fontSize: "12px",
                                 fontWeight: "600",
-                                color: "#047A36",
-                                backgroundColor: "#E8F5EC",
-                                padding: "2px 7px",
-                                borderRadius: "4px",
+                                color: "#334155",
                               }}
                             >
-                              {p.category}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
+                              <CreditCard size={13} color="#047A36" /> {p.payoutVpa}
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: "12px", color: "var(--admin-muted-soft)" }}>—</span>
+                          )}
+                        </td>
 
-                      {/* Owner Contact */}
-                      <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                        <div style={{ fontWeight: "600", color: "var(--admin-ink)", fontSize: "13px" }}>
-                          {p.ownerName}
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
-                          <a
-                            href={`tel:${p.ownerPhone}`}
+                        {/* 5. View More Button */}
+                        <td style={{ padding: "16px 20px", verticalAlign: "middle", textAlign: "right" }}>
+                          <button
+                            onClick={() => setSelectedPartner(p)}
                             style={{
+                              padding: "7px 14px",
+                              backgroundColor: "#047A36",
+                              color: "white",
+                              border: "none",
+                              borderRadius: "8px",
                               fontSize: "12px",
-                              color: "#2563EB",
-                              fontWeight: "500",
-                              textDecoration: "none",
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "4px",
-                            }}
-                          >
-                            <Phone size={12} /> {p.ownerPhone}
-                          </a>
-                          <a
-                            href={`https://wa.me/${(p.ownerPhone || "").replace(/\D/g, "")}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              fontSize: "11px",
-                              backgroundColor: "#DCFCE7",
-                              color: "#16A34A",
-                              padding: "1px 6px",
-                              borderRadius: "4px",
                               fontWeight: "700",
-                              textDecoration: "none",
-                            }}
-                          >
-                            WhatsApp
-                          </a>
-                        </div>
-                      </td>
-
-                      {/* Location & Cluster */}
-                      <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                        <div style={{ fontSize: "13px", color: "var(--admin-ink)", fontWeight: "500", maxWidth: "240px", lineHeight: "1.3" }}>
-                          {p.address}
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
-                          <span style={{ fontSize: "11px", color: "var(--admin-muted)", display: "flex", alignItems: "center", gap: "3px" }}>
-                            <Building size={11} /> {p.clusterName} ({p.city})
-                          </span>
-                          {p.lat && p.lng && (
-                            <a
-                              href={`https://www.google.com/maps?q=${p.lat},${p.lng}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{
-                                fontSize: "11px",
-                                color: "#047A36",
-                                fontWeight: "600",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "2px",
-                                textDecoration: "none",
-                              }}
-                            >
-                              <MapPin size={11} /> Map <ExternalLink size={10} />
-                            </a>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Payout UPI */}
-                      <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                        {p.payoutVpa ? (
-                          <div
-                            style={{
+                              cursor: "pointer",
                               display: "inline-flex",
                               alignItems: "center",
                               gap: "6px",
-                              padding: "4px 8px",
-                              backgroundColor: "#F8FAFC",
-                              borderRadius: "6px",
-                              border: "1px solid #E2E8F0",
-                              fontSize: "12px",
-                              fontWeight: "600",
-                              color: "#334155",
+                              transition: "all 0.15s ease",
                             }}
                           >
-                            <CreditCard size={13} color="#047A36" /> {p.payoutVpa}
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: "12px", color: "var(--admin-muted-soft)" }}>Not configured</span>
-                        )}
-                      </td>
-
-                      {/* Status */}
-                      <td style={{ padding: "16px 20px", verticalAlign: "top" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <span
-                            style={{
-                              width: "8px",
-                              height: "8px",
-                              borderRadius: "50%",
-                              backgroundColor: p.isOpen ? "#16A34A" : "#9CA3AF",
-                            }}
-                          />
-                          <span style={{ fontSize: "12px", fontWeight: "700", color: p.isOpen ? "#16A34A" : "#64748B" }}>
-                            {p.isOpen ? "Open" : "Closed"}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: "11px", color: "var(--admin-muted)", marginTop: "3px" }}>
-                          Rating: ⭐ {p.score}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                            <Eye size={13} /> View More
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </div>
       </div>
+
+      {/* View More Partner Modal */}
+      {selectedPartner && (
+        <div
+          className="portal-modal-backdrop"
+          onClick={() => setSelectedPartner(null)}
+          style={{ zIndex: 1000 }}
+        >
+          <div
+            className="portal-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: "540px",
+              padding: "28px",
+              borderRadius: "20px",
+              border: "1.5px solid #E2E8F0",
+              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.15)",
+              maxHeight: "90vh",
+              overflowY: "auto",
+            }}
+          >
+            {/* Close Button */}
+            <button
+              className="portal-modal-close"
+              onClick={() => setSelectedPartner(null)}
+              aria-label="Close details"
+              style={{ top: "18px", right: "18px" }}
+            >
+              <X size={16} />
+            </button>
+
+            {/* Shop Photos */}
+            {selectedPartner.shopPhotos && selectedPartner.shopPhotos.length > 0 ? (
+              <div style={{ marginBottom: "18px", borderRadius: "12px", overflow: "hidden", border: "1px solid #E2E8F0" }}>
+                <img
+                  src={selectedPartner.shopPhotos[0]}
+                  alt={selectedPartner.name}
+                  style={{ width: "100%", maxHeight: "200px", objectFit: "cover", display: "block" }}
+                />
+                {selectedPartner.shopPhotos.length > 1 && (
+                  <div style={{ display: "flex", gap: "6px", padding: "8px", backgroundColor: "#F8FAFC", overflowX: "auto" }}>
+                    {selectedPartner.shopPhotos.slice(1).map((photoUrl, idx) => (
+                      <img
+                        key={idx}
+                        src={photoUrl}
+                        alt={`${selectedPartner.name} photo ${idx + 2}`}
+                        style={{ width: "60px", height: "45px", borderRadius: "6px", objectFit: "cover", flexShrink: 0 }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {/* Title & Status */}
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px", marginBottom: "16px" }}>
+              <div>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: "800",
+                    letterSpacing: "0.05em",
+                    textTransform: "uppercase",
+                    color: "#047A36",
+                    display: "block",
+                    marginBottom: "4px",
+                  }}
+                >
+                  DusMint Partner Details
+                </span>
+                <h2 style={{ fontSize: "20px", fontWeight: "800", color: "var(--admin-ink)", margin: 0 }}>
+                  {selectedPartner.name}
+                </h2>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px" }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "3px 10px",
+                    borderRadius: "12px",
+                    fontSize: "11px",
+                    fontWeight: "700",
+                    backgroundColor: selectedPartner.isOpen ? "#E8F5EC" : "#F3F4F6",
+                    color: selectedPartner.isOpen ? "#047A36" : "#64748B",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: "6px",
+                      height: "6px",
+                      borderRadius: "50%",
+                      backgroundColor: selectedPartner.isOpen ? "#16A34A" : "#9CA3AF",
+                    }}
+                  />
+                  {selectedPartner.isOpen ? "Open" : "Closed"}
+                </span>
+                {selectedPartner.score > 0 && (
+                  <span style={{ fontSize: "11px", fontWeight: "700", color: "#B45309", display: "flex", alignItems: "center", gap: "2px" }}>
+                    <Star size={11} fill="#F59E0B" color="#F59E0B" /> {selectedPartner.score}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Details Grid */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr",
+                gap: "12px",
+                backgroundColor: "#F8FAFC",
+                padding: "16px",
+                borderRadius: "14px",
+                border: "1px solid #E2E8F0",
+                marginBottom: "20px",
+              }}
+            >
+              {/* Owner */}
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                  Owner Name
+                </span>
+                <div style={{ fontSize: "14px", fontWeight: "600", color: "var(--admin-ink)", marginTop: "2px" }}>
+                  {selectedPartner.ownerName}
+                </div>
+              </div>
+
+              {/* Contact */}
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                  Owner Contact
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
+                  <a
+                    href={`tel:${selectedPartner.ownerPhone}`}
+                    style={{
+                      fontSize: "13px",
+                      color: "#2563EB",
+                      fontWeight: "700",
+                      textDecoration: "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                    }}
+                  >
+                    <Phone size={13} /> {selectedPartner.ownerPhone}
+                  </a>
+                  {selectedPartner.ownerPhone && (
+                    <a
+                      href={`https://wa.me/${selectedPartner.ownerPhone.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        fontSize: "11px",
+                        backgroundColor: "#DCFCE7",
+                        color: "#16A34A",
+                        padding: "2px 8px",
+                        borderRadius: "6px",
+                        fontWeight: "700",
+                        textDecoration: "none",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "3px",
+                      }}
+                    >
+                      <MessageCircle size={11} /> WhatsApp
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Payment ID */}
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                  Payout Payment ID (UPI / Bank)
+                </span>
+                <div style={{ marginTop: "4px" }}>
+                  {selectedPartner.payoutVpa ? (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 10px",
+                        backgroundColor: "white",
+                        borderRadius: "6px",
+                        border: "1px solid #CBD5E1",
+                        fontSize: "13px",
+                        fontWeight: "700",
+                        color: "#047A36",
+                      }}
+                    >
+                      <CreditCard size={14} color="#047A36" /> {selectedPartner.payoutVpa}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: "13px", color: "var(--admin-muted-soft)" }}>Not configured</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Address */}
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                  Shop Address
+                </span>
+                <div style={{ fontSize: "13px", color: "var(--admin-ink)", marginTop: "2px", lineHeight: "1.4" }}>
+                  {selectedPartner.address}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "6px" }}>
+                  <span style={{ fontSize: "12px", color: "var(--admin-muted)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Building size={12} /> {selectedPartner.clusterName} ({selectedPartner.city})
+                  </span>
+                  {selectedPartner.lat && selectedPartner.lng && (
+                    <a
+                      href={`https://www.google.com/maps?q=${selectedPartner.lat},${selectedPartner.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        fontSize: "12px",
+                        color: "#047A36",
+                        fontWeight: "700",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "3px",
+                        textDecoration: "none",
+                      }}
+                    >
+                      <MapPin size={12} /> View on Google Maps <ExternalLink size={11} />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Partner ID & Registration */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "8px", borderTop: "1px solid #E2E8F0" }}>
+                <span style={{ fontSize: "11px", color: "var(--admin-muted)" }}>
+                  ID: <code style={{ fontSize: "11px" }}>{selectedPartner.id.slice(0, 8)}…</code>
+                </span>
+                {selectedPartner.createdAt && (
+                  <span style={{ fontSize: "11px", color: "var(--admin-muted)", display: "flex", alignItems: "center", gap: "4px" }}>
+                    <Calendar size={11} /> Registered: {new Date(selectedPartner.createdAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button
+                onClick={() => setSelectedPartner(null)}
+                style={{
+                  flex: 1,
+                  padding: "10px",
+                  borderRadius: "10px",
+                  border: "1px solid #E2E8F0",
+                  backgroundColor: "#F8FAFC",
+                  color: "var(--admin-ink)",
+                  fontWeight: "700",
+                  fontSize: "13px",
+                  cursor: "pointer",
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

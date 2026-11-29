@@ -21,9 +21,6 @@ import {
   X,
   Building2,
   Store,
-  UserCheck,
-  Package,
-  MapPin,
 } from "lucide-react";
 import "@/styles/portal.css";
 
@@ -103,27 +100,32 @@ export default function AdminLayout({
   if (!user) return null; // Wait for redirect
 
   const navItems = [
-    { section: "Overview", items: [
-      { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-    ]},
-    { section: "Operations", items: [
-      { href: "/admin/drivers", label: "Drivers", icon: Users, exact: true },
-      { href: "/admin/incomplete", label: "Possible Drivers", icon: UserMinus },
-      { href: "/admin/push", label: "Push Notifications", icon: Bell },
-      { href: "/admin/promoters", label: "Brand Promoters", icon: Award },
-      { href: "/admin/customer-promos", label: "Customer Promo Codes", icon: Coins },
-      { href: "/admin/promos", label: "Driver Promos", icon: Tag },
-    ]},
-    { section: "Analytics", items: [
-      { href: "/admin/cancellations", label: "Feedback Cancellation", icon: MessageSquareX },
-    ]},
-    { section: "Business", items: [
-      { href: "/admin/businesses", label: "Business Approvals", icon: Building2 },
-    ]},
-    { section: "DusMint Quick Commerce", items: [
-      { href: "/admin/dusmint/partners", label: "Active Partners", icon: Store },
-      { href: "/admin/dusmint/leads", label: "Partner Leads (Drop-offs)", icon: UserMinus },
-    ]},
+    {
+      section: "Overview",
+      items: [
+        { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+        { href: "/admin/push", label: "Push Broadcasts", icon: Bell },
+      ],
+    },
+    {
+      section: "Riksho",
+      items: [
+        { href: "/admin/drivers", label: "Drivers", icon: Users, exact: true },
+        { href: "/admin/incomplete", label: "Possible Drivers", icon: UserMinus },
+        { href: "/admin/promoters", label: "Brand Promoters", icon: Award },
+        { href: "/admin/customer-promos", label: "Customer Promo Codes", icon: Coins },
+        { href: "/admin/promos", label: "Driver Promos", icon: Tag },
+        { href: "/admin/businesses", label: "Corporate Approvals", icon: Building2 },
+        { href: "/admin/cancellations", label: "Cancellation Feedback", icon: MessageSquareX },
+      ],
+    },
+    {
+      section: "DusMint",
+      items: [
+        { href: "/admin/dusmint/partners", label: "Active Partners", icon: Store, exact: true },
+        { href: "/admin/dusmint/leads", label: "Partner Leads", icon: UserMinus },
+      ],
+    },
   ];
 
   return (
@@ -157,7 +159,14 @@ export default function AdminLayout({
         <nav className="admin-sidebar-nav">
           {navItems.map((group) => (
             <div key={group.section}>
-              <div className="admin-nav-section-label">{group.section}</div>
+              <div className="admin-nav-section-label">
+                <span>{group.section}</span>
+                {group.badge && (
+                  <span className={`admin-nav-badge ${group.badgeType || ""}`}>
+                    {group.badge}
+                  </span>
+                )}
+              </div>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.exact
