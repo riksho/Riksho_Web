@@ -161,11 +161,6 @@ export default function AdminLayout({
             <div key={group.section}>
               <div className="admin-nav-section-label">
                 <span>{group.section}</span>
-                {group.badge && (
-                  <span className={`admin-nav-badge ${group.badgeType || ""}`}>
-                    {group.badge}
-                  </span>
-                )}
               </div>
               {group.items.map((item) => {
                 const Icon = item.icon;
