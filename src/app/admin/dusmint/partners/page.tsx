@@ -55,6 +55,7 @@ export default function DusmintPartnersPage() {
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeletePartner, setConfirmDeletePartner] = useState<DusmintPartner | null>(null);
 
   const fetchPartners = async () => {
     try {
@@ -115,13 +116,11 @@ export default function DusmintPartnersPage() {
   };
 
   const handleDeleteShop = async (partner: DusmintPartner) => {
-    if (!confirm(`Are you sure you want to delete "${partner.name}"? The partner will be logged out and can create a new shop anytime.`)) {
-      return;
-    }
     try {
       setDeletingId(partner.id);
       await adminFetch(`/admin/dusmint/partners/${partner.id}`, { method: "DELETE" });
       setPartners((prev) => prev.filter((item) => item.id !== partner.id));
+      setConfirmDeletePartner(null);
       setSelectedPartner(null);
     } catch (err: any) {
       alert(err?.message || "Failed to delete shop.");
@@ -764,7 +763,7 @@ export default function DusmintPartnersPage() {
             {/* Modal Actions */}
             <div style={{ display: "flex", gap: "10px" }}>
               <button
-                onClick={() => handleDeleteShop(selectedPartner)}
+                onClick={() => setConfirmDeletePartner(selectedPartner)}
                 disabled={deletingId === selectedPartner.id}
                 style={{
                   flex: 1,
@@ -815,7 +814,18 @@ export default function DusmintPartnersPage() {
           <div
             className="portal-modal"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: "560px", width: "92%", maxHeight: "82vh", display: "flex", flexDirection: "column" }}
+            style={{
+              maxWidth: "540px",
+              width: "92%",
+              maxHeight: "82vh",
+              display: "flex",
+              flexDirection: "column",
+              backgroundColor: "#FFFFFF",
+              borderRadius: "20px",
+              padding: "24px",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.22)",
+              position: "relative",
+            }}
           >
             <button
               className="portal-modal-close"
@@ -903,6 +913,85 @@ export default function DusmintPartnersPage() {
             >
               Close
             </button>
+          </div>
+        </div>
+      )}
+      {/* Custom Delete Shop Confirmation Modal */}
+      {confirmDeletePartner && (
+        <div
+          className="portal-modal-backdrop"
+          onClick={() => setConfirmDeletePartner(null)}
+          style={{ zIndex: 1100 }}
+        >
+          <div
+            className="portal-modal"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: "420px",
+              width: "90%",
+              backgroundColor: "#FFFFFF",
+              borderRadius: "20px",
+              padding: "24px",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.22)",
+              textAlign: "center",
+            }}
+          >
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "24px",
+                backgroundColor: "#FEF2F2",
+                border: "1px solid #FECACA",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 14px",
+              }}
+            >
+              <Trash2 size={22} color="#DC2626" />
+            </div>
+            <h3 style={{ fontSize: "18px", fontWeight: "700", color: "#0F172A", margin: "0 0 8px" }}>
+              Delete &ldquo;{confirmDeletePartner.name}&rdquo;?
+            </h3>
+            <p style={{ fontSize: "13.5px", color: "#475569", lineHeight: 1.5, margin: "0 0 20px" }}>
+              The partner will be automatically logged out from all devices and can create a new shop anytime.
+            </p>
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button
+                onClick={() => setConfirmDeletePartner(null)}
+                style={{
+                  flex: 1,
+                  padding: "10px",
+                  borderRadius: "10px",
+                  border: "1px solid #E2E8F0",
+                  backgroundColor: "#F8FAFC",
+                  color: "#0F172A",
+                  fontWeight: "700",
+                  fontSize: "13px",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDeleteShop(confirmDeletePartner)}
+                disabled={deletingId === confirmDeletePartner.id}
+                style={{
+                  flex: 1,
+                  padding: "10px",
+                  borderRadius: "10px",
+                  border: "none",
+                  backgroundColor: "#DC2626",
+                  color: "#FFFFFF",
+                  fontWeight: "700",
+                  fontSize: "13px",
+                  cursor: "pointer",
+                }}
+              >
+                {deletingId === confirmDeletePartner.id ? "Deleting..." : "Delete Shop"}
+              </button>
+            </div>
           </div>
         </div>
       )}
