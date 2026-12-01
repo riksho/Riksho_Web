@@ -641,6 +641,45 @@ export default function DusmintPartnersPage() {
                 </div>
               </div>
 
+              {/* Shop Category */}
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                  Shop Category
+                </span>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
+                  {(selectedPartner.category && selectedPartner.category !== "groceries"
+                    ? selectedPartner.category.split(",")
+                    : ["vegetables_fruits"]
+                  ).map((cat) => {
+                    const labels: Record<string, string> = {
+                      vegetables_fruits: "Vegetable & Fruit Store",
+                      meat: "Meat Shop",
+                      dairy: "Dairy Store",
+                      general_store: "General Store",
+                      restaurant: "Restaurant",
+                      medicine: "Medical Store",
+                    };
+                    const key = cat.trim();
+                    return (
+                      <span
+                        key={key}
+                        style={{
+                          fontSize: "12px",
+                          fontWeight: "600",
+                          padding: "3px 10px",
+                          borderRadius: "8px",
+                          backgroundColor: "#ECFDF5",
+                          border: "1px solid #BBF7D0",
+                          color: "#047A36",
+                        }}
+                      >
+                        {labels[key] || key}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Contact */}
               <div>
                 <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
