@@ -16,6 +16,10 @@ import {
   Eye,
   Calendar,
   Star,
+  Package,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 interface DusmintPartner {
@@ -44,6 +48,13 @@ export default function DusmintPartnersPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedPartner, setSelectedPartner] = useState<DusmintPartner | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 5;
+
+  const [inventoryPartner, setInventoryPartner] = useState<DusmintPartner | null>(null);
+  const [inventoryItems, setInventoryItems] = useState<any[]>([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchPartners = async () => {
     try {
@@ -74,6 +85,7 @@ export default function DusmintPartnersPage() {
         createdAt: p.createdAt || p.created_at || "",
       }));
       setPartners(normalized);
+      setPage(1);
     } catch (err) {
       console.error("Failed to load DusMint partners:", err);
     } finally {
@@ -84,6 +96,39 @@ export default function DusmintPartnersPage() {
   useEffect(() => {
     fetchPartners();
   }, [statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(partners.length / PAGE_SIZE));
+  const paginatedPartners = partners.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const handleOpenInventory = async (partner: DusmintPartner) => {
+    setInventoryPartner(partner);
+    setInventoryItems([]);
+    setInventoryLoading(true);
+    try {
+      const data = await adminFetch(`/admin/dusmint/partners/${partner.id}/stock`);
+      setInventoryItems(Array.isArray(data) ? data : []);
+    } catch {
+      setInventoryItems([]);
+    } finally {
+      setInventoryLoading(false);
+    }
+  };
+
+  const handleDeleteShop = async (partner: DusmintPartner) => {
+    if (!confirm(`Are you sure you want to delete "${partner.name}"? The partner will be logged out and can create a new shop anytime.`)) {
+      return;
+    }
+    try {
+      setDeletingId(partner.id);
+      await adminFetch(`/admin/dusmint/partners/${partner.id}`, { method: "DELETE" });
+      setPartners((prev) => prev.filter((item) => item.id !== partner.id));
+      setSelectedPartner(null);
+    } catch (err: any) {
+      alert(err?.message || "Failed to delete shop.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   // Handle ESC key to close modal
   useEffect(() => {
@@ -281,7 +326,7 @@ export default function DusmintPartnersPage() {
                     </td>
                   </tr>
                 ) : (
-                  partners.map((p) => {
+                  paginatedPartners.map((p) => {
                     const cleanPhone = (p.ownerPhone || "").replace(/\D/g, "");
                     return (
                       <tr key={p.id} style={{ borderBottom: "1px solid var(--admin-border)" }}>
@@ -364,27 +409,48 @@ export default function DusmintPartnersPage() {
                           )}
                         </td>
 
-                        {/* 5. View More Button */}
+                        {/* 5. View Inventory & View More Buttons */}
                         <td style={{ padding: "16px 20px", verticalAlign: "middle", textAlign: "right" }}>
-                          <button
-                            onClick={() => setSelectedPartner(p)}
-                            style={{
-                              padding: "7px 14px",
-                              backgroundColor: "#047A36",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "8px",
-                              fontSize: "12px",
-                              fontWeight: "700",
-                              cursor: "pointer",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "6px",
-                              transition: "all 0.15s ease",
-                            }}
-                          >
-                            <Eye size={13} /> View More
-                          </button>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                            <button
+                              onClick={() => handleOpenInventory(p)}
+                              style={{
+                                padding: "7px 12px",
+                                backgroundColor: "#F8FAFC",
+                                color: "#0F172A",
+                                border: "1px solid #CBD5E1",
+                                borderRadius: "8px",
+                                fontSize: "12px",
+                                fontWeight: "700",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                transition: "all 0.15s ease",
+                              }}
+                            >
+                              <Package size={13} color="#047A36" /> View Inventory
+                            </button>
+                            <button
+                              onClick={() => setSelectedPartner(p)}
+                              style={{
+                                padding: "7px 14px",
+                                backgroundColor: "#047A36",
+                                color: "white",
+                                border: "none",
+                                borderRadius: "8px",
+                                fontSize: "12px",
+                                fontWeight: "700",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                transition: "all 0.15s ease",
+                              }}
+                            >
+                              <Eye size={13} /> View More
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -393,6 +459,58 @@ export default function DusmintPartnersPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination (5 per page) */}
+          {partners.length > PAGE_SIZE && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 20px", borderTop: "1px solid var(--admin-border)", backgroundColor: "#F9FAFB" }}>
+              <span style={{ fontSize: "13px", color: "var(--admin-muted)" }}>
+                Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, partners.length)} of {partners.length} partners
+              </span>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #D1D5DB",
+                    backgroundColor: page === 1 ? "#F3F4F6" : "#FFFFFF",
+                    color: page === 1 ? "#9CA3AF" : "#111827",
+                    fontSize: "12.5px",
+                    fontWeight: "600",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    cursor: page === 1 ? "not-allowed" : "pointer",
+                  }}
+                >
+                  <ChevronLeft size={14} /> Prev
+                </button>
+                <span style={{ fontSize: "13px", fontWeight: "600", color: "#374151" }}>
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #D1D5DB",
+                    backgroundColor: page === totalPages ? "#F3F4F6" : "#FFFFFF",
+                    color: page === totalPages ? "#9CA3AF" : "#111827",
+                    fontSize: "12.5px",
+                    fontWeight: "600",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    cursor: page === totalPages ? "not-allowed" : "pointer",
+                  }}
+                >
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -646,6 +764,27 @@ export default function DusmintPartnersPage() {
             {/* Modal Actions */}
             <div style={{ display: "flex", gap: "10px" }}>
               <button
+                onClick={() => handleDeleteShop(selectedPartner)}
+                disabled={deletingId === selectedPartner.id}
+                style={{
+                  flex: 1,
+                  padding: "10px",
+                  borderRadius: "10px",
+                  border: "1px solid #FECACA",
+                  backgroundColor: "#FEF2F2",
+                  color: "#DC2626",
+                  fontWeight: "700",
+                  fontSize: "13px",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "6px",
+                }}
+              >
+                <Trash2 size={14} /> {deletingId === selectedPartner.id ? "Deleting..." : "Delete Shop"}
+              </button>
+              <button
                 onClick={() => setSelectedPartner(null)}
                 style={{
                   flex: 1,
@@ -662,6 +801,108 @@ export default function DusmintPartnersPage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Inventory Modal */}
+      {inventoryPartner && (
+        <div
+          className="portal-modal-backdrop"
+          onClick={() => setInventoryPartner(null)}
+          style={{ zIndex: 1000 }}
+        >
+          <div
+            className="portal-modal"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "560px", width: "92%", maxHeight: "82vh", display: "flex", flexDirection: "column" }}
+          >
+            <button
+              className="portal-modal-close"
+              onClick={() => setInventoryPartner(null)}
+              aria-label="Close inventory"
+              style={{ top: "18px", right: "18px" }}
+            >
+              <X size={16} />
+            </button>
+
+            <div style={{ marginBottom: "14px", paddingRight: "32px" }}>
+              <h2 style={{ fontSize: "18px", fontWeight: "700", color: "var(--admin-ink)", margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+                <Package size={18} color="#047A36" /> {inventoryPartner.name} — Current Stock
+              </h2>
+              <p style={{ fontSize: "12.5px", color: "var(--admin-muted)", margin: "4px 0 0" }}>
+                {inventoryItems.length} items listed in store
+              </p>
+            </div>
+
+            <div style={{ overflowY: "auto", flex: 1, border: "1px solid #E2E8F0", borderRadius: "12px" }}>
+              {inventoryLoading ? (
+                <div style={{ padding: "36px", textAlign: "center", color: "var(--admin-muted)", fontSize: "13.5px" }}>
+                  Loading store inventory...
+                </div>
+              ) : inventoryItems.length === 0 ? (
+                <div style={{ padding: "36px", textAlign: "center", color: "var(--admin-muted)", fontSize: "13.5px" }}>
+                  No stock items found for this store.
+                </div>
+              ) : (
+                inventoryItems.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      padding: "10px 14px",
+                      borderBottom: idx < inventoryItems.length - 1 ? "1px solid #F1F5F9" : "none",
+                    }}
+                  >
+                    {item.photoUrl ? (
+                      <img src={item.photoUrl} alt={item.nameEn} style={{ width: "40px", height: "40px", borderRadius: "8px", objectFit: "cover", backgroundColor: "#F1F5F9" }} />
+                    ) : (
+                      <div style={{ width: "40px", height: "40px", borderRadius: "8px", backgroundColor: "#F1F5F9", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Package size={16} color="#94A3B8" />
+                      </div>
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: "600", color: "#0F172A" }}>{item.nameEn}</div>
+                      <div style={{ fontSize: "12px", color: "#64748B" }}>
+                        ₹{item.price} / {item.unit} • Stock: {item.stockKg ?? 0} kg
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: "11px",
+                        fontWeight: "700",
+                        padding: "3px 8px",
+                        borderRadius: "10px",
+                        backgroundColor: item.isInStock ? "#ECFDF5" : "#FEF2F2",
+                        color: item.isInStock ? "#047A36" : "#DC2626",
+                      }}
+                    >
+                      {item.isInStock ? "In Stock" : "Out"}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <button
+              onClick={() => setInventoryPartner(null)}
+              style={{
+                marginTop: "14px",
+                width: "100%",
+                padding: "10px",
+                borderRadius: "10px",
+                border: "1px solid #E2E8F0",
+                backgroundColor: "#F8FAFC",
+                color: "var(--admin-ink)",
+                fontWeight: "700",
+                fontSize: "13px",
+                cursor: "pointer",
+              }}
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
