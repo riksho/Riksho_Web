@@ -16,6 +16,8 @@ interface AgencyOption {
 export default function PromoterLoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<"input" | "code">("input");
+  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
+  const [notRegisteredError, setNotRegisteredError] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [agencies, setAgencies] = useState<AgencyOption[]>([]);
@@ -123,8 +125,9 @@ export default function PromoterLoginPage() {
 
     setInputError("");
     setError("");
+    setNotRegisteredError(false);
 
-    if (fullName.trim().length < 2) {
+    if (authMode === "signup" && fullName.trim().length < 2) {
       setInputError("Please enter your full name (at least 2 characters).");
       return;
     }
@@ -135,7 +138,7 @@ export default function PromoterLoginPage() {
       return;
     }
 
-    if (agencies.length > 0 && !selectedAgencyId) {
+    if (authMode === "signup" && agencies.length > 0 && !selectedAgencyId) {
       setInputError("Please select your agency.");
       return;
     }
@@ -148,6 +151,14 @@ export default function PromoterLoginPage() {
     setLoading(true);
 
     try {
+      if (authMode === "login") {
+        const checkRes = await portalFetch(`/promoters/check-phone?phone=${encodeURIComponent(cleanPhone.slice(-10))}`);
+        if (!checkRes?.exists) {
+          setNotRegisteredError(true);
+          return;
+        }
+      }
+
       const { error: signInError } = await promoterSupabase.auth.signInWithOtp({
         phone: formattedPhone,
       });
@@ -226,7 +237,7 @@ export default function PromoterLoginPage() {
       }
 
       const selectedAgency = agencies.find((a) => a.id === selectedAgencyId);
-      if (fullName.trim().length >= 2) {
+      if (authMode === "signup" && fullName.trim().length >= 2) {
         await portalFetch("/promoters/register", {
           method: "POST",
           body: JSON.stringify({
@@ -288,12 +299,73 @@ export default function PromoterLoginPage() {
 
             {/* Right Form Area */}
             <div className="admin-login-form-area">
-              <div style={{ marginBottom: "24px" }}>
+              <div style={{ marginBottom: "18px" }}>
                 <h2 className="admin-login-title">Promoter Portal</h2>
                 <p className="admin-login-sub">
-                  Enter your name, mobile number, and select your agency to start recruiting immediately.
+                  {authMode === "signup"
+                    ? "Enter your name, mobile number, and select your agency to start recruiting."
+                    : "Enter your registered mobile number to sign in."}
                 </p>
               </div>
+
+              {step === "input" && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "6px",
+                    backgroundColor: "#F1F5F9",
+                    padding: "4px",
+                    borderRadius: "12px",
+                    marginBottom: "18px",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setInputError("");
+                      setError("");
+                      setNotRegisteredError(false);
+                    }}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: "9px",
+                      border: "none",
+                      fontSize: "13px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      backgroundColor: authMode === "signup" ? "#FFFFFF" : "transparent",
+                      color: authMode === "signup" ? "#4338CA" : "#64748B",
+                      boxShadow: authMode === "signup" ? "0 1px 3px rgba(15, 23, 42, 0.08)" : "none",
+                    }}
+                  >
+                    Sign Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("login");
+                      setInputError("");
+                      setError("");
+                      setNotRegisteredError(false);
+                    }}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: "9px",
+                      border: "none",
+                      fontSize: "13px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      backgroundColor: authMode === "login" ? "#FFFFFF" : "transparent",
+                      color: authMode === "login" ? "#4338CA" : "#64748B",
+                      boxShadow: authMode === "login" ? "0 1px 3px rgba(15, 23, 42, 0.08)" : "none",
+                    }}
+                  >
+                    Login
+                  </button>
+                </div>
+              )}
 
               {error && (
                 <div className="admin-error-box" style={{ marginBottom: "20px" }}>
@@ -304,36 +376,38 @@ export default function PromoterLoginPage() {
 
               {step === "input" ? (
                 <form onSubmit={handleSendCode} noValidate>
-                  <div className="admin-field-group">
-                    <label className="admin-field-label">Full Name</label>
-                    <div className="admin-input-wrapper" style={{ position: "relative" }}>
-                      <User
-                        size={16}
-                        style={{
-                          position: "absolute",
-                          left: 14,
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          color: "#64748B",
-                          pointerEvents: "none",
-                        }}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Enter your full name"
-                        className="admin-input-enhanced"
-                        style={{ paddingLeft: "40px", ...(inputError && fullName.trim().length < 2 ? { borderColor: "#EF4444" } : {}) }}
-                        value={fullName}
-                        onChange={(e) => {
-                          setFullName(e.target.value);
-                          if (inputError) setInputError("");
-                          if (error) setError("");
-                        }}
-                        autoFocus
-                        required
-                      />
+                  {authMode === "signup" && (
+                    <div className="admin-field-group">
+                      <label className="admin-field-label">Full Name</label>
+                      <div className="admin-input-wrapper" style={{ position: "relative" }}>
+                        <User
+                          size={16}
+                          style={{
+                            position: "absolute",
+                            left: 14,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            color: "#64748B",
+                            pointerEvents: "none",
+                          }}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Enter your full name"
+                          className="admin-input-enhanced"
+                          style={{ paddingLeft: "40px", ...(inputError && fullName.trim().length < 2 ? { borderColor: "#EF4444" } : {}) }}
+                          value={fullName}
+                          onChange={(e) => {
+                            setFullName(e.target.value);
+                            if (inputError) setInputError("");
+                            if (error) setError("");
+                          }}
+                          autoFocus
+                          required
+                        />
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div className="admin-field-group">
                     <label className="admin-field-label">Mobile Phone Number</label>
@@ -351,140 +425,172 @@ export default function PromoterLoginPage() {
                           setPhone(e.target.value.replace(/\D/g, ""));
                           if (inputError) setInputError("");
                           if (error) setError("");
+                          if (notRegisteredError) setNotRegisteredError(false);
                         }}
                         maxLength={10}
                         required
                       />
                     </div>
-                  </div>
 
-                  <div className="admin-field-group">
-                    <label className="admin-field-label">Select Agency / Individual</label>
-                    <div className="admin-input-wrapper" style={{ position: "relative" }}>
-                      <Building2
-                        size={16}
-                        style={{
-                          position: "absolute",
-                          left: 14,
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          color: "#64748B",
-                          pointerEvents: "none",
-                          zIndex: 1,
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => !agenciesLoading && setAgencyMenuOpen((prev) => !prev)}
-                        disabled={agenciesLoading}
-                        className="admin-input-enhanced"
-                        style={{
-                          width: "100%",
-                          paddingLeft: "40px",
-                          paddingRight: "38px",
-                          textAlign: "left",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          cursor: agenciesLoading ? "wait" : "pointer",
-                          backgroundColor: "#FFFFFF",
-                          color: selectedAgencyId ? "#0F172A" : "#64748B",
-                          ...(inputError && agencies.length > 0 && !selectedAgencyId ? { borderColor: "#EF4444" } : {}),
-                        }}
-                      >
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {agenciesLoading
-                            ? "Loading agencies…"
-                            : selectedAgencyId
-                            ? agencies.find((a) => a.id === selectedAgencyId)?.name || "Select agency / individual"
-                            : agencies.length === 0
-                            ? "No agencies created yet"
-                            : "Select agency / individual"}
-                        </span>
-                      </button>
-                      <ChevronDown
-                        size={16}
-                        style={{
-                          position: "absolute",
-                          right: 14,
-                          top: "50%",
-                          transform: `translateY(-50%) rotate(${agencyMenuOpen ? "180deg" : "0deg"})`,
-                          transition: "transform 0.15s ease",
-                          color: "#64748B",
-                          pointerEvents: "none",
-                        }}
-                      />
-
-                      {agencyMenuOpen && agencies.length > 0 && (
-                        <div
-                          style={{
-                            position: "absolute",
-                            top: "calc(100% + 6px)",
-                            left: 0,
-                            right: 0,
-                            backgroundColor: "#FFFFFF",
-                            border: "1.5px solid #E2E8F0",
-                            borderRadius: "14px",
-                            boxShadow: "0 14px 28px -6px rgba(15, 23, 42, 0.16)",
-                            zIndex: 40,
-                            maxHeight: "210px",
-                            overflowY: "auto",
-                            padding: "6px",
-                          }}
-                        >
-                          {agencies.map((agency) => {
-                            const isSelected = agency.id === selectedAgencyId;
-                            return (
-                              <button
-                                key={agency.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedAgencyId(agency.id);
-                                  setAgencyMenuOpen(false);
-                                  if (inputError) setInputError("");
-                                  if (error) setError("");
-                                }}
-                                style={{
-                                  width: "100%",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  padding: "10px 12px",
-                                  borderRadius: "10px",
-                                  border: "none",
-                                  backgroundColor: isSelected ? "#EEF2FF" : "transparent",
-                                  color: isSelected ? "#4338CA" : "#0F172A",
-                                  fontWeight: isSelected ? 700 : 500,
-                                  fontSize: "14px",
-                                  cursor: "pointer",
-                                  textAlign: "left",
-                                }}
-                              >
-                                <span>{agency.name}</span>
-                                {isSelected && <Check size={15} color="#4338CA" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    {inputError && (
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", color: "#EF4444", fontSize: "13px", fontWeight: 600 }}>
+                    {notRegisteredError && (
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", color: "#DC2626", fontSize: "13px", fontWeight: 600 }}>
                         <AlertCircle size={14} style={{ flexShrink: 0 }} />
-                        <span>{inputError}</span>
+                        <span>
+                          Promoter doesn&apos;t exist.{" "}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthMode("signup");
+                              setNotRegisteredError(false);
+                              setInputError("");
+                            }}
+                            style={{
+                              background: "none",
+                              border: "none",
+                              padding: 0,
+                              color: "#4338CA",
+                              fontWeight: 700,
+                              textDecoration: "underline",
+                              cursor: "pointer",
+                              fontSize: "13px",
+                            }}
+                          >
+                            Sign Up →
+                          </button>
+                        </span>
                       </div>
                     )}
                   </div>
+
+                  {authMode === "signup" && (
+                    <div className="admin-field-group">
+                      <label className="admin-field-label">Select Agency / Individual</label>
+                      <div className="admin-input-wrapper" style={{ position: "relative" }}>
+                        <Building2
+                          size={16}
+                          style={{
+                            position: "absolute",
+                            left: 14,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            color: "#64748B",
+                            pointerEvents: "none",
+                            zIndex: 1,
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => !agenciesLoading && setAgencyMenuOpen((prev) => !prev)}
+                          disabled={agenciesLoading}
+                          className="admin-input-enhanced"
+                          style={{
+                            width: "100%",
+                            paddingLeft: "40px",
+                            paddingRight: "38px",
+                            textAlign: "left",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            cursor: agenciesLoading ? "wait" : "pointer",
+                            backgroundColor: "#FFFFFF",
+                            color: selectedAgencyId ? "#0F172A" : "#64748B",
+                            ...(inputError && agencies.length > 0 && !selectedAgencyId ? { borderColor: "#EF4444" } : {}),
+                          }}
+                        >
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {agenciesLoading
+                              ? "Loading agencies…"
+                              : selectedAgencyId
+                              ? agencies.find((a) => a.id === selectedAgencyId)?.name || "Select agency / individual"
+                              : agencies.length === 0
+                              ? "No agencies created yet"
+                              : "Select agency / individual"}
+                          </span>
+                        </button>
+                        <ChevronDown
+                          size={16}
+                          style={{
+                            position: "absolute",
+                            right: 14,
+                            top: "50%",
+                            transform: `translateY(-50%) rotate(${agencyMenuOpen ? "180deg" : "0deg"})`,
+                            transition: "transform 0.15s ease",
+                            color: "#64748B",
+                            pointerEvents: "none",
+                          }}
+                        />
+
+                        {agencyMenuOpen && agencies.length > 0 && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: "calc(100% + 6px)",
+                              left: 0,
+                              right: 0,
+                              backgroundColor: "#FFFFFF",
+                              border: "1.5px solid #E2E8F0",
+                              borderRadius: "14px",
+                              boxShadow: "0 14px 28px -6px rgba(15, 23, 42, 0.16)",
+                              zIndex: 40,
+                              maxHeight: "210px",
+                              overflowY: "auto",
+                              padding: "6px",
+                            }}
+                          >
+                            {agencies.map((agency) => {
+                              const isSelected = agency.id === selectedAgencyId;
+                              return (
+                                <button
+                                  key={agency.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAgencyId(agency.id);
+                                    setAgencyMenuOpen(false);
+                                    if (inputError) setInputError("");
+                                    if (error) setError("");
+                                  }}
+                                  style={{
+                                    width: "100%",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    padding: "10px 12px",
+                                    borderRadius: "10px",
+                                    border: "none",
+                                    backgroundColor: isSelected ? "#EEF2FF" : "transparent",
+                                    color: isSelected ? "#4338CA" : "#0F172A",
+                                    fontWeight: isSelected ? 700 : 500,
+                                    fontSize: "14px",
+                                    cursor: "pointer",
+                                    textAlign: "left",
+                                  }}
+                                >
+                                  <span>{agency.name}</span>
+                                  {isSelected && <Check size={15} color="#4338CA" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {inputError && (
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "14px", color: "#EF4444", fontSize: "13px", fontWeight: 600 }}>
+                      <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                      <span>{inputError}</span>
+                    </div>
+                  )}
 
                   <button
                     type="submit"
                     className="admin-btn-hero"
                     disabled={
                       loading ||
-                      fullName.trim().length < 2 ||
                       phone.trim().length < 10 ||
-                      (agencies.length > 0 && !selectedAgencyId)
+                      (authMode === "signup" &&
+                        (fullName.trim().length < 2 || (agencies.length > 0 && !selectedAgencyId)))
                     }
                   >
                     {loading ? (

@@ -28,6 +28,8 @@ export default function PromoterDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
+  const [recruitsPage, setRecruitsPage] = useState(0);
+  const RECRUITS_PER_PAGE = 5;
   const [approvalStatus, setApprovalStatus] = useState<"unregistered" | "approved" | "rejected">("unregistered");
   const [promoterProfile, setPromoterProfile] = useState<any>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -574,7 +576,9 @@ export default function PromoterDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {referrals.map((r: any) => {
+                    {referrals
+                      .slice(recruitsPage * RECRUITS_PER_PAGE, (recruitsPage + 1) * RECRUITS_PER_PAGE)
+                      .map((r: any) => {
                       const isLate = r.driver_name?.includes("[TEST]") || r.driver_name?.includes("[LATE]") || r.is_test;
                       const cleanName = r.driver_name?.replace(/\[(TEST|LATE)\]/gi, "").trim() || "Riksho Partner";
                       return (
@@ -605,6 +609,73 @@ export default function PromoterDashboard() {
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {referrals.length > RECRUITS_PER_PAGE && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 16px",
+                  borderTop: "1px solid var(--admin-border, #E2E8F0)",
+                  fontSize: "12.5px",
+                  color: "#64748B",
+                  flexWrap: "wrap",
+                  gap: "10px",
+                }}
+              >
+                <span>
+                  Showing {recruitsPage * RECRUITS_PER_PAGE + 1}–
+                  {Math.min((recruitsPage + 1) * RECRUITS_PER_PAGE, referrals.length)} of {referrals.length}
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setRecruitsPage((p) => Math.max(0, p - 1))}
+                    disabled={recruitsPage === 0}
+                    style={{
+                      padding: "5px 11px",
+                      borderRadius: "8px",
+                      border: "1px solid #CBD5E1",
+                      backgroundColor: "#FFFFFF",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      cursor: recruitsPage === 0 ? "not-allowed" : "pointer",
+                      opacity: recruitsPage === 0 ? 0.5 : 1,
+                    }}
+                  >
+                    Prev
+                  </button>
+                  <span style={{ fontWeight: 700, color: "#0F172A" }}>
+                    {recruitsPage + 1} / {Math.ceil(referrals.length / RECRUITS_PER_PAGE)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecruitsPage((p) =>
+                        Math.min(Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1, p + 1)
+                      )
+                    }
+                    disabled={recruitsPage >= Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1}
+                    style={{
+                      padding: "5px 11px",
+                      borderRadius: "8px",
+                      border: "1px solid #CBD5E1",
+                      backgroundColor: "#FFFFFF",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      cursor:
+                        recruitsPage >= Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1
+                          ? "not-allowed"
+                          : "pointer",
+                      opacity:
+                        recruitsPage >= Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1 ? 0.5 : 1,
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             )}
           </div>
