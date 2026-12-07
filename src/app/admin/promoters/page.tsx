@@ -435,8 +435,6 @@ export default function AdminPromotersPage() {
                   <th>Agency</th>
                   <th>Status</th>
                   <th>Recruits</th>
-                  <th>Total Earned</th>
-                  <th>Available Balance</th>
                   <th>Joined</th>
                   <th style={{ textAlign: "right" }}>Actions</th>
                 </tr>
@@ -444,13 +442,13 @@ export default function AdminPromotersPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={8} style={{ textAlign: "center", padding: 40 }}>
+                    <td colSpan={6} style={{ textAlign: "center", padding: 40 }}>
                       <Loader2 className="admin-spin" style={{ margin: "0 auto" }} />
                     </td>
                   </tr>
                 ) : promoters.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ textAlign: "center", padding: 40, color: "#6b7280" }}>
+                    <td colSpan={6} style={{ textAlign: "center", padding: 40, color: "#6b7280" }}>
                       No promoters found.
                     </td>
                   </tr>
@@ -515,8 +513,6 @@ export default function AdminPromotersPage() {
                             )}
                           </td>
                           <td style={{ fontWeight: 600 }}>{totalRecruitsCount}</td>
-                          <td style={{ color: "#059669", fontWeight: 600 }}>₹{((p.total_earnings || 0) / 100).toFixed(2)}</td>
-                          <td style={{ fontWeight: 600 }}>₹{((p.available_balance || 0) / 100).toFixed(2)}</td>
                           <td style={{ fontSize: 12, color: "#6b7280" }}>{new Date(p.created_at).toLocaleDateString()}</td>
                           <td style={{ textAlign: "right" }}>
                             <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
