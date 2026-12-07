@@ -388,29 +388,7 @@ export default function PromoterDashboard() {
             >
               {promoter.name || "Promoter"} ({promoter.phone || "Partner"})
             </span>
-            {promoter.agency_name ? (
-              <span
-                className="admin-header-chip"
-                style={{
-                  backgroundColor: "#EEF2FF",
-                  color: "#4338CA",
-                }}
-              >
-                <Building size={13} />
-                {promoter.agency_name}
-              </span>
-            ) : null}
-            <span
-              className="admin-header-chip"
-              style={{
-                backgroundColor: "#ECFDF5",
-                color: "#047857",
-              }}
-            >
-              <CheckCircle2 size={13} />
-              Active Promoter
-            </span>
-            <button onClick={handleSignOut} disabled={isLoggingOut} className="admin-logout-btn" title="Log out">
+            <button onClick={handleSignOut} disabled={isLoggingOut} className="admin-logout-btn" title="Log out" style={{ whiteSpace: "nowrap" }}>
               {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : <><LogOut size={14} /> <span>Log out</span></>}
             </button>
           </div>
@@ -434,18 +412,52 @@ export default function PromoterDashboard() {
               <p className="admin-page-subtitle">
                 Recruit drivers on the field and verify onboarding QR codes directly from your phone.
               </p>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
+                {promoter.agency_name ? (
+                  <span
+                    className="admin-header-chip"
+                    style={{
+                      backgroundColor: "#EEF2FF",
+                      color: "#4338CA",
+                      display: "inline-flex",
+                    }}
+                  >
+                    <Building size={13} />
+                    {promoter.agency_name}
+                  </span>
+                ) : null}
+                <span
+                  className="admin-header-chip"
+                  style={{
+                    backgroundColor: "#ECFDF5",
+                    color: "#047857",
+                    display: "inline-flex",
+                  }}
+                >
+                  <CheckCircle2 size={13} />
+                  Active Promoter
+                </span>
+              </div>
             </div>
 
-            <div style={{ display: "flex", gap: "10px" }}>
+            <div style={{ display: "flex", gap: "10px", width: "100%", maxWidth: "360px" }}>
               <button
                 onClick={() => {
                   isLinkingRef.current = false;
                   setScannerOpen(true);
                 }}
                 className="admin-btn admin-btn-primary"
-                style={{ gap: "8px", minWidth: "180px", justifyContent: "center" }}
+                style={{
+                  gap: "10px",
+                  width: "100%",
+                  height: "52px",
+                  fontSize: "15.5px",
+                  fontWeight: 700,
+                  borderRadius: "14px",
+                  justifyContent: "center",
+                }}
               >
-                <QrCode size={16} /> Scan Driver QR
+                <QrCode size={19} /> Scan Driver QR
               </button>
             </div>
           </div>

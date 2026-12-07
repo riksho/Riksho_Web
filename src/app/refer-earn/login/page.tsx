@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { promoterSupabase } from "@/lib/supabaseAdminClient";
 import { portalFetch } from "@/lib/portalFetch";
-import { AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Loader2, User } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, ChevronDown, Loader2, User } from "lucide-react";
 import Link from "next/link";
 import "@/styles/portal.css";
 
@@ -21,6 +21,7 @@ export default function PromoterLoginPage() {
   const [agencies, setAgencies] = useState<AgencyOption[]>([]);
   const [agenciesLoading, setAgenciesLoading] = useState(true);
   const [selectedAgencyId, setSelectedAgencyId] = useState("");
+  const [agencyMenuOpen, setAgencyMenuOpen] = useState(false);
   const [otpArray, setOtpArray] = useState(["", "", "", "", "", ""]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [loading, setLoading] = useState(false);
@@ -319,7 +320,7 @@ export default function PromoterLoginPage() {
                       />
                       <input
                         type="text"
-                        placeholder="Rahul Sharma"
+                        placeholder="Enter your full name"
                         className="admin-input-enhanced"
                         style={{ paddingLeft: "40px", ...(inputError && fullName.trim().length < 2 ? { borderColor: "#EF4444" } : {}) }}
                         value={fullName}
@@ -342,7 +343,7 @@ export default function PromoterLoginPage() {
                       </div>
                       <input
                         type="tel"
-                        placeholder="9876543210"
+                        placeholder="Enter 10-digit mobile number"
                         className="admin-input-enhanced admin-input-phone"
                         style={inputError && phone.trim().length < 10 ? { borderColor: "#EF4444" } : {}}
                         value={phone}
@@ -358,7 +359,7 @@ export default function PromoterLoginPage() {
                   </div>
 
                   <div className="admin-field-group">
-                    <label className="admin-field-label">Select Agency</label>
+                    <label className="admin-field-label">Select Agency / Individual</label>
                     <div className="admin-input-wrapper" style={{ position: "relative" }}>
                       <Building2
                         size={16}
@@ -369,41 +370,103 @@ export default function PromoterLoginPage() {
                           transform: "translateY(-50%)",
                           color: "#64748B",
                           pointerEvents: "none",
+                          zIndex: 1,
                         }}
                       />
-                      <select
+                      <button
+                        type="button"
+                        onClick={() => !agenciesLoading && setAgencyMenuOpen((prev) => !prev)}
+                        disabled={agenciesLoading}
                         className="admin-input-enhanced"
                         style={{
+                          width: "100%",
                           paddingLeft: "40px",
-                          paddingRight: "14px",
-                          appearance: "auto",
-                          cursor: "pointer",
+                          paddingRight: "38px",
+                          textAlign: "left",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          cursor: agenciesLoading ? "wait" : "pointer",
                           backgroundColor: "#FFFFFF",
                           color: selectedAgencyId ? "#0F172A" : "#64748B",
                           ...(inputError && agencies.length > 0 && !selectedAgencyId ? { borderColor: "#EF4444" } : {}),
                         }}
-                        value={selectedAgencyId}
-                        onChange={(e) => {
-                          setSelectedAgencyId(e.target.value);
-                          if (inputError) setInputError("");
-                          if (error) setError("");
-                        }}
-                        disabled={agenciesLoading}
-                        required={agencies.length > 0}
                       >
-                        <option value="">
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {agenciesLoading
                             ? "Loading agencies…"
+                            : selectedAgencyId
+                            ? agencies.find((a) => a.id === selectedAgencyId)?.name || "Select agency / individual"
                             : agencies.length === 0
                             ? "No agencies created yet"
-                            : "Choose your agency"}
-                        </option>
-                        {agencies.map((agency) => (
-                          <option key={agency.id} value={agency.id} style={{ color: "#0F172A" }}>
-                            {agency.name}
-                          </option>
-                        ))}
-                      </select>
+                            : "Select agency / individual"}
+                        </span>
+                      </button>
+                      <ChevronDown
+                        size={16}
+                        style={{
+                          position: "absolute",
+                          right: 14,
+                          top: "50%",
+                          transform: `translateY(-50%) rotate(${agencyMenuOpen ? "180deg" : "0deg"})`,
+                          transition: "transform 0.15s ease",
+                          color: "#64748B",
+                          pointerEvents: "none",
+                        }}
+                      />
+
+                      {agencyMenuOpen && agencies.length > 0 && (
+                        <div
+                          style={{
+                            position: "absolute",
+                            top: "calc(100% + 6px)",
+                            left: 0,
+                            right: 0,
+                            backgroundColor: "#FFFFFF",
+                            border: "1.5px solid #E2E8F0",
+                            borderRadius: "14px",
+                            boxShadow: "0 14px 28px -6px rgba(15, 23, 42, 0.16)",
+                            zIndex: 40,
+                            maxHeight: "210px",
+                            overflowY: "auto",
+                            padding: "6px",
+                          }}
+                        >
+                          {agencies.map((agency) => {
+                            const isSelected = agency.id === selectedAgencyId;
+                            return (
+                              <button
+                                key={agency.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedAgencyId(agency.id);
+                                  setAgencyMenuOpen(false);
+                                  if (inputError) setInputError("");
+                                  if (error) setError("");
+                                }}
+                                style={{
+                                  width: "100%",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  padding: "10px 12px",
+                                  borderRadius: "10px",
+                                  border: "none",
+                                  backgroundColor: isSelected ? "#EEF2FF" : "transparent",
+                                  color: isSelected ? "#4338CA" : "#0F172A",
+                                  fontWeight: isSelected ? 700 : 500,
+                                  fontSize: "14px",
+                                  cursor: "pointer",
+                                  textAlign: "left",
+                                }}
+                              >
+                                <span>{agency.name}</span>
+                                {isSelected && <Check size={15} color="#4338CA" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {inputError && (
