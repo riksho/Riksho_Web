@@ -18,6 +18,7 @@ export default function PromoterLoginPage() {
   const [step, setStep] = useState<"input" | "code">("input");
   const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
   const [notRegisteredError, setNotRegisteredError] = useState(false);
+  const [alreadyRegisteredError, setAlreadyRegisteredError] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [agencies, setAgencies] = useState<AgencyOption[]>([]);
@@ -126,6 +127,7 @@ export default function PromoterLoginPage() {
     setInputError("");
     setError("");
     setNotRegisteredError(false);
+    setAlreadyRegisteredError(false);
 
     if (authMode === "signup" && fullName.trim().length < 2) {
       setInputError("Please enter your full name (at least 2 characters).");
@@ -155,6 +157,12 @@ export default function PromoterLoginPage() {
         const checkRes = await portalFetch(`/promoters/check-phone?phone=${encodeURIComponent(cleanPhone.slice(-10))}`);
         if (!checkRes?.exists) {
           setNotRegisteredError(true);
+          return;
+        }
+      } else {
+        const checkRes = await portalFetch(`/promoters/check-phone?phone=${encodeURIComponent(cleanPhone.slice(-10))}`);
+        if (checkRes?.exists) {
+          setAlreadyRegisteredError(true);
           return;
         }
       }
@@ -426,6 +434,7 @@ export default function PromoterLoginPage() {
                           if (inputError) setInputError("");
                           if (error) setError("");
                           if (notRegisteredError) setNotRegisteredError(false);
+                          if (alreadyRegisteredError) setAlreadyRegisteredError(false);
                         }}
                         maxLength={10}
                         required
@@ -456,6 +465,35 @@ export default function PromoterLoginPage() {
                             }}
                           >
                             Sign Up →
+                          </button>
+                        </span>
+                      </div>
+                    )}
+
+                    {alreadyRegisteredError && (
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", color: "#DC2626", fontSize: "13px", fontWeight: 600 }}>
+                        <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                        <span>
+                          This number is already registered.{" "}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthMode("login");
+                              setAlreadyRegisteredError(false);
+                              setInputError("");
+                            }}
+                            style={{
+                              background: "none",
+                              border: "none",
+                              padding: 0,
+                              color: "#4338CA",
+                              fontWeight: 700,
+                              textDecoration: "underline",
+                              cursor: "pointer",
+                              fontSize: "13px",
+                            }}
+                          >
+                            Login →
                           </button>
                         </span>
                       </div>
