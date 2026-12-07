@@ -26,6 +26,7 @@ import {
   Building2,
   Plus,
   Trash2,
+  Pencil,
 } from "lucide-react";
 
 export default function AdminPromotersPage() {
@@ -45,6 +46,8 @@ export default function AdminPromotersPage() {
   const [newAgencyName, setNewAgencyName] = useState("");
   const [agencySaving, setAgencySaving] = useState(false);
   const [agencyModalError, setAgencyModalError] = useState("");
+  const [editingAgencyId, setEditingAgencyId] = useState<string | null>(null);
+  const [editingAgencyName, setEditingAgencyName] = useState("");
 
   // Expandable row & pagination states
   const [expandedPromoterId, setExpandedPromoterId] = useState<string | null>(null);
@@ -119,6 +122,31 @@ export default function AdminPromotersPage() {
       setTimeout(() => setSuccess(""), 4000);
     } catch (err: any) {
       setAgencyModalError(err.message || "Failed to create agency.");
+    } finally {
+      setAgencySaving(false);
+    }
+  };
+
+  const handleRenameAgency = async (id: string) => {
+    const clean = editingAgencyName.trim();
+    if (clean.length < 2) {
+      setAgencyModalError("Agency name must be at least 2 characters.");
+      return;
+    }
+    setAgencySaving(true);
+    setAgencyModalError("");
+    try {
+      await adminFetch(`/admin/promoter-agencies/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: clean }),
+      });
+      setEditingAgencyId(null);
+      setEditingAgencyName("");
+      await fetchData();
+      setSuccess(`Agency renamed to "${clean}".`);
+      setTimeout(() => setSuccess(""), 3000);
+    } catch (err: any) {
+      setAgencyModalError(err.message || "Failed to rename agency.");
     } finally {
       setAgencySaving(false);
     }
@@ -1077,42 +1105,120 @@ export default function AdminPromotersPage() {
                 </div>
               ) : (
                 <div style={{ maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
-                  {agencies.map((a) => (
-                    <div
-                      key={a.id}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        padding: "8px 12px",
-                        borderRadius: 8,
-                        backgroundColor: "#f8fafc",
-                        border: "1px solid #e2e8f0",
-                      }}
-                    >
-                      <div>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}>{a.name}</span>
-                        <span style={{ fontSize: 11.5, color: "#64748b", marginLeft: 8 }}>
-                          ({a.promoter_count || 0} promoters)
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAgency(a.id, a.name)}
-                        disabled={agencySaving}
-                        title="Remove agency"
+                  {agencies.map((a) => {
+                    const isEditing = editingAgencyId === a.id;
+                    return (
+                      <div
+                        key={a.id}
                         style={{
-                          background: "none",
-                          border: "none",
-                          color: "#dc2626",
-                          cursor: "pointer",
-                          padding: 4,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                          padding: "8px 12px",
+                          borderRadius: 8,
+                          backgroundColor: "#f8fafc",
+                          border: "1px solid #e2e8f0",
                         }}
                       >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editingAgencyName}
+                            onChange={(e) => setEditingAgencyName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleRenameAgency(a.id);
+                              } else if (e.key === "Escape") {
+                                setEditingAgencyId(null);
+                              }
+                            }}
+                            style={{
+                              flex: 1,
+                              padding: "5px 8px",
+                              borderRadius: 6,
+                              border: "1px solid #4f46e5",
+                              fontSize: 13,
+                              backgroundColor: "#fff",
+                            }}
+                            autoFocus
+                          />
+                        ) : (
+                          <div>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}>{a.name}</span>
+                            <span style={{ fontSize: 11.5, color: "#64748b", marginLeft: 8 }}>
+                              ({a.promoter_count || 0} promoters)
+                            </span>
+                          </div>
+                        )}
+                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                          {isEditing ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleRenameAgency(a.id)}
+                                disabled={agencySaving}
+                                title="Save name"
+                                style={{ background: "none", border: "none", color: "#059669", cursor: "pointer", padding: 4 }}
+                              >
+                                <Check size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAgencyId(null);
+                                  setEditingAgencyName("");
+                                }}
+                                disabled={agencySaving}
+                                title="Cancel"
+                                style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: 4 }}
+                              >
+                                <X size={15} />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAgencyId(a.id);
+                                  setEditingAgencyName(a.name);
+                                  setAgencyModalError("");
+                                }}
+                                disabled={agencySaving}
+                                title="Rename agency"
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  color: "#4f46e5",
+                                  cursor: "pointer",
+                                  padding: 4,
+                                }}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAgency(a.id, a.name)}
+                                disabled={agencySaving}
+                                title="Remove agency"
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  color: "#dc2626",
+                                  cursor: "pointer",
+                                  padding: 4,
+                                }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
