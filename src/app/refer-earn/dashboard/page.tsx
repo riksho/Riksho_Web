@@ -32,15 +32,16 @@ export default function PromoterDashboard() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<"recruits" | "payouts">("recruits");
-  const [approvalStatus, setApprovalStatus] = useState<"unregistered" | "pending" | "approved" | "rejected">("unregistered");
+  const [approvalStatus, setApprovalStatus] = useState<"unregistered" | "approved" | "rejected">("unregistered");
   const [promoterProfile, setPromoterProfile] = useState<any>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Name Onboarding Form State
+  // Fallback Onboarding Form State (only shown if profile incomplete)
   const [onboardingName, setOnboardingName] = useState("");
+  const [onboardingAgencyId, setOnboardingAgencyId] = useState("");
+  const [agencies, setAgencies] = useState<Array<{ id: string; name: string }>>([]);
   const [onboardingLoading, setOnboardingLoading] = useState(false);
   const [onboardingError, setOnboardingError] = useState("");
-  const [checkingStatus, setCheckingStatus] = useState(false);
 
   // QR Scanner Modal State
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -49,6 +50,7 @@ export default function PromoterDashboard() {
   const [scanError, setScanError] = useState("");
   const [scanSuccessModal, setScanSuccessModal] = useState<any>(null);
   const [alreadyRecruitedModal, setAlreadyRecruitedModal] = useState<any>(null);
+  const [selfScanErrorModal, setSelfScanErrorModal] = useState<string | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const isLinkingRef = useRef(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -73,37 +75,38 @@ export default function PromoterDashboard() {
 
       if (!me.registered || !me.name) {
         setApprovalStatus("unregistered");
+        try {
+          const agRes = await portalFetch("/promoters/agencies");
+          setAgencies(Array.isArray(agRes?.agencies) ? agRes.agencies : []);
+        } catch {}
         return;
       }
 
-      if (me.approval_status === "approved") {
-        setApprovalStatus("approved");
-        // Load live dashboard metrics
-        try {
-          const res = await portalFetch("/promoters/dashboard");
-          setData(res);
-          if (res.promoter) {
-            if (res.promoter.upi_id) setUpiId(res.promoter.upi_id);
-            if (res.promoter.bank_account_no) setBankAccountNo(res.promoter.bank_account_no);
-            if (res.promoter.bank_ifsc) setBankIfsc(res.promoter.bank_ifsc);
-            if (res.promoter.bank_name) setBankName(res.promoter.bank_name);
-            if (res.promoter.account_holder_name) setAccountHolderName(res.promoter.account_holder_name);
-          }
-        } catch (e) {}
-      } else if (me.approval_status === "rejected") {
+      if (me.approval_status === "rejected") {
         setApprovalStatus("rejected");
-      } else {
-        setApprovalStatus("pending");
+        return;
       }
+
+      setApprovalStatus("approved");
+      // Load live dashboard metrics immediately (auto-approved)
+      try {
+        const res = await portalFetch("/promoters/dashboard");
+        setData(res);
+        if (res.promoter) {
+          if (res.promoter.upi_id) setUpiId(res.promoter.upi_id);
+          if (res.promoter.bank_account_no) setBankAccountNo(res.promoter.bank_account_no);
+          if (res.promoter.bank_ifsc) setBankIfsc(res.promoter.bank_ifsc);
+          if (res.promoter.bank_name) setBankName(res.promoter.bank_name);
+          if (res.promoter.account_holder_name) setAccountHolderName(res.promoter.account_holder_name);
+        }
+      } catch {}
     } catch (err: any) {
       console.warn("evaluateStatus fetch error:", err);
-      // Only treat as unregistered if the backend explicitly reports not registered (404)
       if (err.message?.includes("404") || err.message?.includes("not registered")) {
         setApprovalStatus("unregistered");
       }
     } finally {
       setLoading(false);
-      setCheckingStatus(false);
     }
   }, []);
 
@@ -118,16 +121,6 @@ export default function PromoterDashboard() {
     };
     checkSession();
   }, [router, evaluateStatus]);
-
-  // Auto-poll approval status every 6 seconds when pending
-  useEffect(() => {
-    if (approvalStatus === "pending") {
-      const interval = setInterval(() => {
-        evaluateStatus();
-      }, 6000);
-      return () => clearInterval(interval);
-    }
-  }, [approvalStatus, evaluateStatus]);
 
   // Start & Stop QR Scanner
   useEffect(() => {
@@ -248,10 +241,24 @@ export default function PromoterDashboard() {
       await evaluateStatus();
     } catch (err: any) {
       const errMsg = err.message || "";
+      const isSelfScan =
+        errMsg.includes("SELF_SCAN_NOT_ALLOWED") ||
+        errMsg.toLowerCase().includes("same phone number") ||
+        errMsg.toLowerCase().includes("same number") ||
+        errMsg.toLowerCase().includes("your own driver qr");
       const isYou = errMsg.toLowerCase().includes("you have already recruited") || errMsg.includes("ALREADY_LINKED_BY_YOU");
       const isAnother = errMsg.toLowerCase().includes("another promoter") || errMsg.includes("DRIVER_ALREADY_LINKED");
 
-      if (isYou || isAnother || errMsg.toLowerCase().includes("already") || errMsg.includes("409")) {
+      if (isSelfScan) {
+        if (scannerRef.current) {
+          try { await scannerRef.current.stop(); } catch (e) {}
+          scannerRef.current = null;
+        }
+        setScannerOpen(false);
+        setSelfScanErrorModal(
+          errMsg || "Same phone number detected. You cannot scan your own driver QR code."
+        );
+      } else if (isYou || isAnother || errMsg.toLowerCase().includes("already") || errMsg.includes("409")) {
         // Stop camera and close scanner modal
         if (scannerRef.current) {
           try { await scannerRef.current.stop(); } catch (e) {}
@@ -276,8 +283,12 @@ export default function PromoterDashboard() {
   const handleSaveOnboardingName = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = onboardingName.trim();
-    if (cleanName.length < 3) {
-      setOnboardingError("Please enter your full name (at least 3 characters).");
+    if (cleanName.length < 2) {
+      setOnboardingError("Please enter your full name (at least 2 characters).");
+      return;
+    }
+    if (agencies.length > 0 && !onboardingAgencyId) {
+      setOnboardingError("Please select your agency.");
       return;
     }
 
@@ -287,27 +298,25 @@ export default function PromoterDashboard() {
     try {
       const { data: { session } } = await promoterSupabase.auth.getSession();
       const phone = session?.user?.phone;
+      const selectedAgency = agencies.find((a) => a.id === onboardingAgencyId);
 
       await portalFetch("/promoters/register", {
         method: "POST",
         body: JSON.stringify({
           name: cleanName,
           phone: phone || undefined,
+          agency_id: onboardingAgencyId || undefined,
+          agency_name: selectedAgency?.name || undefined,
         }),
       });
 
-      setApprovalStatus("pending");
+      setApprovalStatus("approved");
       await evaluateStatus();
     } catch (err: any) {
-      setOnboardingError(err.message || "Failed to submit promoter registration.");
+      setOnboardingError(err.message || "Failed to save promoter registration.");
     } finally {
       setOnboardingLoading(false);
     }
-  };
-
-  const handleManualCheckStatus = async () => {
-    setCheckingStatus(true);
-    await evaluateStatus();
   };
 
   const handleRequestPayout = async (e: React.FormEvent) => {
@@ -341,7 +350,7 @@ export default function PromoterDashboard() {
 
     setPayoutLoading(true);
     try {
-      await portalFetch("/promoters/payouts/request", {
+      await portalFetch("/promoters/payout-request", {
         method: "POST",
         body: JSON.stringify({
           amount: Math.round(amountInRupees * 100),
@@ -476,15 +485,27 @@ export default function PromoterDashboard() {
             >
               {promoter.name || "Promoter"} ({promoter.phone || "Partner"})
             </span>
+            {promoter.agency_name ? (
+              <span
+                className="admin-header-chip"
+                style={{
+                  backgroundColor: "#EEF2FF",
+                  color: "#4338CA",
+                }}
+              >
+                <Building size={13} />
+                {promoter.agency_name}
+              </span>
+            ) : null}
             <span
               className="admin-header-chip"
               style={{
-                backgroundColor: approvalStatus === "approved" ? "#ECFDF5" : "#FEF3C7",
-                color: approvalStatus === "approved" ? "#047857" : "#B45309",
+                backgroundColor: "#ECFDF5",
+                color: "#047857",
               }}
             >
-              {approvalStatus === "approved" ? <CheckCircle2 size={13} /> : <Clock size={13} />}
-              {approvalStatus === "approved" ? "Approved" : "Under Review"}
+              <CheckCircle2 size={13} />
+              Active Promoter
             </span>
             <button onClick={handleSignOut} disabled={isLoggingOut} className="admin-logout-btn" title="Log out">
               {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : <><LogOut size={14} /> <span>Log out</span></>}
@@ -794,7 +815,7 @@ export default function PromoterDashboard() {
         </div>
       </main>
 
-      {/* DIALOG 1: Non-skippable Onboarding Name Modal (When user has not submitted name yet) */}
+      {/* DIALOG 1: Fallback Complete Promoter Profile Modal (Only if missing profile fields) */}
       {approvalStatus === "unregistered" && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.7)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
           <div style={{ backgroundColor: "#FFFFFF", borderRadius: 24, border: "1.5px solid #0F172A", maxWidth: 460, width: "100%", padding: 36, boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)" }}>
@@ -806,7 +827,7 @@ export default function PromoterDashboard() {
               Complete Promoter Profile
             </h3>
             <p style={{ fontSize: 14, color: "#64748B", lineHeight: 1.5, marginBottom: 24 }}>
-              Please enter your full name to submit your promoter registration for verification.
+              Enter your name and select your agency to activate your promoter dashboard right away.
             </p>
 
             {onboardingError && (
@@ -817,7 +838,7 @@ export default function PromoterDashboard() {
             )}
 
             <form onSubmit={handleSaveOnboardingName}>
-              <div className="admin-field-group" style={{ marginBottom: 20 }}>
+              <div className="admin-field-group" style={{ marginBottom: 16 }}>
                 <label className="admin-field-label">Full Name *</label>
                 <div className="admin-input-wrapper">
                   <input
@@ -828,78 +849,47 @@ export default function PromoterDashboard() {
                       setOnboardingName(e.target.value);
                       if (onboardingError) setOnboardingError("");
                     }}
-                    placeholder="Enter at least 3 letters (e.g. Rahul Sharma)"
+                    placeholder="Enter your full name (e.g. Rahul Sharma)"
                     className="admin-input-enhanced"
                     style={{ paddingLeft: "16px" }}
                     autoFocus
                   />
                 </div>
-                {onboardingName.trim().length > 0 && onboardingName.trim().length < 3 && (
-                  <span style={{ fontSize: 12, color: "#D97706", marginTop: 6, display: "block" }}>
-                    Please enter at least 3 characters ({onboardingName.trim().length}/3)
-                  </span>
-                )}
               </div>
 
-              {/* Button ONLY appears / is enabled when at least 3 letters are entered */}
-              {onboardingName.trim().length >= 3 && (
+              <div className="admin-field-group" style={{ marginBottom: 20 }}>
+                <label className="admin-field-label">Select Agency {agencies.length > 0 ? "*" : ""}</label>
+                <div className="admin-input-wrapper">
+                  <select
+                    className="admin-input-enhanced"
+                    style={{ paddingLeft: "14px", backgroundColor: "#FFFFFF" }}
+                    value={onboardingAgencyId}
+                    onChange={(e) => {
+                      setOnboardingAgencyId(e.target.value);
+                      if (onboardingError) setOnboardingError("");
+                    }}
+                    required={agencies.length > 0}
+                  >
+                    <option value="">{agencies.length === 0 ? "No agencies available" : "Choose your agency"}</option>
+                    {agencies.map((a) => (
+                      <option key={a.id} value={a.id}>{a.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {onboardingName.trim().length >= 2 && (agencies.length === 0 || onboardingAgencyId) && (
                 <button
                   type="submit"
                   disabled={onboardingLoading}
                   className="admin-btn-hero"
                   style={{ marginTop: 8 }}
                 >
-                  <span>{onboardingLoading ? "Submitting Registration…" : "Submit for Verification"}</span>
+                  <span>{onboardingLoading ? "Activating Account…" : "Activate Promoter Account"}</span>
                   <ArrowRight size={18} />
                 </button>
               )}
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* DIALOG 2: Non-skippable Pending Approval Dialog (Unclosable until admin approves access) */}
-      {approvalStatus === "pending" && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.7)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
-          <div style={{ backgroundColor: "#FFFFFF", borderRadius: 24, border: "1.5px solid #0F172A", maxWidth: 480, width: "100%", padding: 36, textAlign: "center", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)" }}>
-            <div style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: "#FEF3C7", border: "1.5px solid #FDE68A", color: "#D97706", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px auto" }}>
-              <Clock size={32} />
-            </div>
-
-            <h3 style={{ fontSize: 22, fontWeight: 900, color: "#0F172A", marginBottom: 10, letterSpacing: "-0.02em" }}>
-              Application Submitted for Verification
-            </h3>
-            <p style={{ fontSize: 14, color: "#64748B", lineHeight: 1.6, marginBottom: 24 }}>
-              Hi <strong style={{ color: "#0F172A" }}>{promoter.name || "Promoter"}</strong>, your registration has been submitted to the Riksho team. An admin will review and approve your account within minutes.
-            </p>
-
-            <div style={{ backgroundColor: "#F8FAFC", border: "1.5px solid #E2E8F0", padding: "14px 18px", borderRadius: 14, display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, marginBottom: 24 }}>
-              <span style={{ color: "#64748B", fontWeight: 500 }}>Current Status:</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#B45309", fontWeight: 800, fontSize: 12, backgroundColor: "#FEF3C7", padding: "4px 10px", borderRadius: 8, border: "1px solid #FDE68A" }}>
-                <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "#D97706" }} />
-                PENDING APPROVAL
-              </span>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <button
-                onClick={handleManualCheckStatus}
-                disabled={checkingStatus}
-                className="admin-btn admin-btn-secondary"
-                style={{ width: "100%", height: 48, justifyContent: "center", gap: 8, fontSize: 14, fontWeight: 700 }}
-              >
-                <RefreshCw size={16} className={checkingStatus ? "admin-spin" : ""} />
-                <span>{checkingStatus ? "Checking status…" : "Check Approval Status"}</span>
-              </button>
-
-              <button
-                onClick={handleSignOut}
-                disabled={isLoggingOut}
-                style={{ background: "none", border: "none", color: "#94A3B8", fontSize: 13, cursor: "pointer", padding: "6px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
-              >
-                {isLoggingOut ? <RefreshCw size={14} className="admin-spin" /> : "Sign out / Log in with another number"}
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -1051,6 +1041,79 @@ export default function PromoterDashboard() {
                 style={{ flex: 1.3, height: 46, justifyContent: "center", gap: 6 }}
               >
                 <QrCode size={16} /> Scan Next Driver
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DIALOG: Same Phone Number / Self-Scan Blocked Modal */}
+      {selfScanErrorModal && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.7)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
+          <div style={{ backgroundColor: "#FFFFFF", borderRadius: 24, border: "1.5px solid #0F172A", maxWidth: 460, width: "100%", padding: 32, textAlign: "center", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)" }}>
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 20,
+                backgroundColor: "#FEE2E2",
+                border: "1.5px solid #FECACA",
+                color: "#DC2626",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 18px auto",
+              }}
+            >
+              <AlertCircle size={34} />
+            </div>
+
+            <h3 style={{ fontSize: 22, fontWeight: 900, color: "#0F172A", marginBottom: 8, letterSpacing: "-0.02em" }}>
+              Same Number Detected
+            </h3>
+            <p style={{ fontSize: 13.5, color: "#64748B", lineHeight: 1.5, marginBottom: 20 }}>
+              {selfScanErrorModal}
+            </p>
+
+            <div
+              style={{
+                backgroundColor: "#FEF2F2",
+                border: "1px solid #FECACA",
+                borderRadius: 14,
+                padding: "14px 16px",
+                marginBottom: 24,
+                fontSize: 13,
+                color: "#991B1B",
+                textAlign: "left",
+                display: "flex",
+                gap: 8,
+                alignItems: "flex-start",
+              }}
+            >
+              <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2, color: "#DC2626" }} />
+              <span>
+                Your promoter mobile number cannot match the scanned driver&apos;s Riksho Buddy mobile number. Please scan another driver partner&apos;s QR code.
+              </span>
+            </div>
+
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                onClick={() => setSelfScanErrorModal(null)}
+                className="admin-btn admin-btn-secondary"
+                style={{ flex: 1, height: 46, justifyContent: "center" }}
+              >
+                Close
+              </button>
+              <button
+                onClick={() => {
+                  setSelfScanErrorModal(null);
+                  isLinkingRef.current = false;
+                  setScannerOpen(true);
+                }}
+                className="admin-btn admin-btn-primary"
+                style={{ flex: 1.3, height: 46, justifyContent: "center", gap: 6 }}
+              >
+                <QrCode size={16} /> Scan Another Driver
               </button>
             </div>
           </div>

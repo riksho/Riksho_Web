@@ -3,14 +3,24 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { promoterSupabase } from "@/lib/supabaseAdminClient";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import { portalFetch } from "@/lib/portalFetch";
+import { AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Loader2, User } from "lucide-react";
 import Link from "next/link";
 import "@/styles/portal.css";
+
+interface AgencyOption {
+  id: string;
+  name: string;
+}
 
 export default function PromoterLoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<"input" | "code">("input");
+  const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [agencies, setAgencies] = useState<AgencyOption[]>([]);
+  const [agenciesLoading, setAgenciesLoading] = useState(true);
+  const [selectedAgencyId, setSelectedAgencyId] = useState("");
   const [otpArray, setOtpArray] = useState(["", "", "", "", "", ""]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [loading, setLoading] = useState(false);
@@ -20,6 +30,41 @@ export default function PromoterLoginPage() {
   const [resendSeconds, setResendSeconds] = useState(30);
   const [resending, setResending] = useState(false);
   const [resendSuccess, setResendSuccess] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadAgencies = async () => {
+      setAgenciesLoading(true);
+      try {
+        const res = await portalFetch("/promoters/agencies");
+        const list = Array.isArray(res?.agencies) ? res.agencies : [];
+        if (active && list.length > 0) {
+          setAgencies(list);
+          return;
+        }
+      } catch {}
+
+      try {
+        const { data } = await promoterSupabase
+          .from("promoter_agencies")
+          .select("id, name")
+          .eq("is_active", true)
+          .order("name", { ascending: true });
+        if (active && Array.isArray(data)) {
+          setAgencies(data);
+        }
+      } catch {} finally {
+        if (active) setAgenciesLoading(false);
+      }
+    };
+
+    loadAgencies().finally(() => {
+      if (active) setAgenciesLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 30-second countdown timer for resending OTP
   useEffect(() => {
@@ -78,9 +123,19 @@ export default function PromoterLoginPage() {
     setInputError("");
     setError("");
 
+    if (fullName.trim().length < 2) {
+      setInputError("Please enter your full name (at least 2 characters).");
+      return;
+    }
+
     const cleanPhone = phone.trim().replace(/\D/g, "");
     if (cleanPhone.length < 10) {
       setInputError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+
+    if (agencies.length > 0 && !selectedAgencyId) {
+      setInputError("Please select your agency.");
       return;
     }
 
@@ -169,7 +224,20 @@ export default function PromoterLoginPage() {
         throw verifyError;
       }
 
-      // Successful verification: navigate directly to promoter dashboard
+      const selectedAgency = agencies.find((a) => a.id === selectedAgencyId);
+      if (fullName.trim().length >= 2) {
+        await portalFetch("/promoters/register", {
+          method: "POST",
+          body: JSON.stringify({
+            name: fullName.trim(),
+            phone: formattedPhone,
+            agency_id: selectedAgencyId || undefined,
+            agency_name: selectedAgency?.name || undefined,
+          }),
+        });
+      }
+
+      // Instant activation: navigate directly to promoter dashboard (no admin approval gate)
       router.push("/refer-earn/dashboard");
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -222,7 +290,7 @@ export default function PromoterLoginPage() {
               <div style={{ marginBottom: "24px" }}>
                 <h2 className="admin-login-title">Promoter Portal</h2>
                 <p className="admin-login-sub">
-                  Sign in or register as a Riksho Brand Promoter using your mobile number.
+                  Enter your name, mobile number, and select your agency to start recruiting immediately.
                 </p>
               </div>
 
@@ -236,6 +304,37 @@ export default function PromoterLoginPage() {
               {step === "input" ? (
                 <form onSubmit={handleSendCode} noValidate>
                   <div className="admin-field-group">
+                    <label className="admin-field-label">Full Name</label>
+                    <div className="admin-input-wrapper" style={{ position: "relative" }}>
+                      <User
+                        size={16}
+                        style={{
+                          position: "absolute",
+                          left: 14,
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          color: "#64748B",
+                          pointerEvents: "none",
+                        }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Rahul Sharma"
+                        className="admin-input-enhanced"
+                        style={{ paddingLeft: "40px", ...(inputError && fullName.trim().length < 2 ? { borderColor: "#EF4444" } : {}) }}
+                        value={fullName}
+                        onChange={(e) => {
+                          setFullName(e.target.value);
+                          if (inputError) setInputError("");
+                          if (error) setError("");
+                        }}
+                        autoFocus
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="admin-field-group">
                     <label className="admin-field-label">Mobile Phone Number</label>
                     <div className="admin-input-wrapper">
                       <div className="admin-phone-prefix">
@@ -245,7 +344,7 @@ export default function PromoterLoginPage() {
                         type="tel"
                         placeholder="9876543210"
                         className="admin-input-enhanced admin-input-phone"
-                        style={inputError ? { borderColor: "#EF4444" } : {}}
+                        style={inputError && phone.trim().length < 10 ? { borderColor: "#EF4444" } : {}}
                         value={phone}
                         onChange={(e) => {
                           setPhone(e.target.value.replace(/\D/g, ""));
@@ -253,9 +352,58 @@ export default function PromoterLoginPage() {
                           if (error) setError("");
                         }}
                         maxLength={10}
-                        autoFocus
                         required
                       />
+                    </div>
+                  </div>
+
+                  <div className="admin-field-group">
+                    <label className="admin-field-label">Select Agency</label>
+                    <div className="admin-input-wrapper" style={{ position: "relative" }}>
+                      <Building2
+                        size={16}
+                        style={{
+                          position: "absolute",
+                          left: 14,
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          color: "#64748B",
+                          pointerEvents: "none",
+                        }}
+                      />
+                      <select
+                        className="admin-input-enhanced"
+                        style={{
+                          paddingLeft: "40px",
+                          paddingRight: "14px",
+                          appearance: "auto",
+                          cursor: "pointer",
+                          backgroundColor: "#FFFFFF",
+                          color: selectedAgencyId ? "#0F172A" : "#64748B",
+                          ...(inputError && agencies.length > 0 && !selectedAgencyId ? { borderColor: "#EF4444" } : {}),
+                        }}
+                        value={selectedAgencyId}
+                        onChange={(e) => {
+                          setSelectedAgencyId(e.target.value);
+                          if (inputError) setInputError("");
+                          if (error) setError("");
+                        }}
+                        disabled={agenciesLoading}
+                        required={agencies.length > 0}
+                      >
+                        <option value="">
+                          {agenciesLoading
+                            ? "Loading agencies…"
+                            : agencies.length === 0
+                            ? "No agencies created yet"
+                            : "Choose your agency"}
+                        </option>
+                        {agencies.map((agency) => (
+                          <option key={agency.id} value={agency.id} style={{ color: "#0F172A" }}>
+                            {agency.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     {inputError && (
@@ -269,7 +417,12 @@ export default function PromoterLoginPage() {
                   <button
                     type="submit"
                     className="admin-btn-hero"
-                    disabled={loading || phone.trim().length < 10}
+                    disabled={
+                      loading ||
+                      fullName.trim().length < 2 ||
+                      phone.trim().length < 10 ||
+                      (agencies.length > 0 && !selectedAgencyId)
+                    }
                   >
                     {loading ? (
                       <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
