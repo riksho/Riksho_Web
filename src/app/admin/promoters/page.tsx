@@ -23,6 +23,9 @@ import {
   Loader2,
   Phone,
   UserCheck,
+  Building2,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export default function AdminPromotersPage() {
@@ -30,10 +33,18 @@ export default function AdminPromotersPage() {
   const [loading, setLoading] = useState(true);
   const [promoters, setPromoters] = useState<any[]>([]);
   const [payouts, setPayouts] = useState<any[]>([]);
+  const [agencies, setAgencies] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [agencyFilter, setAgencyFilter] = useState<string>("all");
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // Modal State for Adding New Agency
+  const [agencyModalOpen, setAgencyModalOpen] = useState(false);
+  const [newAgencyName, setNewAgencyName] = useState("");
+  const [agencySaving, setAgencySaving] = useState(false);
+  const [agencyModalError, setAgencyModalError] = useState("");
 
   // Expandable row & pagination states
   const [expandedPromoterId, setExpandedPromoterId] = useState<string | null>(null);
@@ -52,12 +63,23 @@ export default function AdminPromotersPage() {
   const [selectedPayoutId, setSelectedPayoutId] = useState<string | null>(null);
   const [transactionRef, setTransactionRef] = useState("");
 
+  const fetchAgencies = async () => {
+    try {
+      const res = await adminFetch("/admin/promoter-agencies");
+      setAgencies(res.agencies || []);
+    } catch {}
+  };
+
   const fetchData = async () => {
     setLoading(true);
     setError("");
     try {
+      await fetchAgencies();
       if (activeTab === "promoters") {
-        const query = statusFilter !== "all" ? `?status=${statusFilter}` : "";
+        const params = new URLSearchParams();
+        if (statusFilter !== "all") params.set("status", statusFilter);
+        if (agencyFilter !== "all") params.set("agencyId", agencyFilter);
+        const query = params.toString() ? `?${params.toString()}` : "";
         const res = await adminFetch(`/admin/promoters${query}`);
         setPromoters(res.promoters || []);
       } else {
@@ -73,8 +95,51 @@ export default function AdminPromotersPage() {
   };
 
   useEffect(() => {
+    setPromoterPage(0);
     fetchData();
-  }, [activeTab, statusFilter]);
+  }, [activeTab, statusFilter, agencyFilter]);
+
+  const handleCreateAgency = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newAgencyName.trim();
+    if (clean.length < 2) {
+      setAgencyModalError("Agency name must be at least 2 characters.");
+      return;
+    }
+    setAgencySaving(true);
+    setAgencyModalError("");
+    try {
+      await adminFetch("/admin/promoter-agencies", {
+        method: "POST",
+        body: JSON.stringify({ name: clean }),
+      });
+      setNewAgencyName("");
+      setSuccess(`Agency "${clean}" added successfully!`);
+      await fetchAgencies();
+      setTimeout(() => setSuccess(""), 4000);
+    } catch (err: any) {
+      setAgencyModalError(err.message || "Failed to create agency.");
+    } finally {
+      setAgencySaving(false);
+    }
+  };
+
+  const handleDeleteAgency = async (id: string, name: string) => {
+    if (!confirm(`Delete agency "${name}"? Existing promoters under this agency will keep their record.`)) {
+      return;
+    }
+    setAgencySaving(true);
+    try {
+      await adminFetch(`/admin/promoter-agencies/${id}`, { method: "DELETE" });
+      await fetchAgencies();
+      setSuccess(`Agency "${name}" removed.`);
+      setTimeout(() => setSuccess(""), 3000);
+    } catch (err: any) {
+      setAgencyModalError(err.message || "Failed to remove agency.");
+    } finally {
+      setAgencySaving(false);
+    }
+  };
 
   const handleApprovePromoter = async (id: string) => {
     setActionLoading(true);
@@ -171,21 +236,44 @@ export default function AdminPromotersPage() {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", paddingBottom: 60 }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 24 }}>
         <div>
           <h1 className="admin-page-title">Brand Promoters & Payouts</h1>
           <p className="admin-page-subtitle">
-            Review promoter applications, verify recruited drivers, and process promoter referral payouts.
+            Manage promoter agencies, track verified driver recruits, and process referral payouts.
           </p>
         </div>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          className="admin-btn-secondary"
-          style={{ display: "flex", alignItems: "center", gap: 6 }}
-        >
-          <RefreshCw size={14} className={loading ? "admin-spin" : ""} /> Refresh
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button
+            onClick={() => {
+              setAgencyModalError("");
+              setAgencyModalOpen(true);
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 14px",
+              borderRadius: 8,
+              backgroundColor: "#4f46e5",
+              color: "#ffffff",
+              border: "none",
+              fontWeight: 600,
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            <Plus size={15} /> Add Agency
+          </button>
+          <button
+            onClick={fetchData}
+            disabled={loading}
+            className="admin-btn-secondary"
+            style={{ display: "flex", alignItems: "center", gap: 6 }}
+          >
+            <RefreshCw size={14} className={loading ? "admin-spin" : ""} /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Notifications */}
@@ -233,18 +321,40 @@ export default function AdminPromotersPage() {
           </button>
         </div>
 
-        {/* Status Dropdown Filter */}
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          style={{
-            padding: "6px 12px",
-            borderRadius: 8,
-            border: "1px solid #d1d5db",
-            fontSize: 13,
-            backgroundColor: "#fff",
-          }}
-        >
+        {/* Filters */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {activeTab === "promoters" && (
+            <select
+              value={agencyFilter}
+              onChange={(e) => setAgencyFilter(e.target.value)}
+              style={{
+                padding: "6px 12px",
+                borderRadius: 8,
+                border: "1px solid #d1d5db",
+                fontSize: 13,
+                backgroundColor: "#fff",
+              }}
+            >
+              <option value="all">All Agencies</option>
+              {agencies.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 8,
+              border: "1px solid #d1d5db",
+              fontSize: 13,
+              backgroundColor: "#fff",
+            }}
+          >
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
           {activeTab === "promoters" ? (
@@ -269,6 +379,7 @@ export default function AdminPromotersPage() {
               <thead>
                 <tr>
                   <th>Promoter</th>
+                  <th>Agency</th>
                   <th>Status</th>
                   <th>Recruits</th>
                   <th>Total Earned</th>
@@ -280,13 +391,13 @@ export default function AdminPromotersPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: "center", padding: 40 }}>
+                    <td colSpan={8} style={{ textAlign: "center", padding: 40 }}>
                       <Loader2 className="admin-spin" style={{ margin: "0 auto" }} />
                     </td>
                   </tr>
                 ) : promoters.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: "center", padding: 40, color: "#6b7280" }}>
+                    <td colSpan={8} style={{ textAlign: "center", padding: 40, color: "#6b7280" }}>
                       No promoters found.
                     </td>
                   </tr>
@@ -309,6 +420,29 @@ export default function AdminPromotersPage() {
                           <td>
                             <div style={{ fontWeight: 600, color: "#111827" }}>{p.name || "Unnamed"}</div>
                             <div style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{p.phone}</div>
+                          </td>
+                          <td>
+                            {p.agency_name ? (
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  padding: "3px 10px",
+                                  borderRadius: 999,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  backgroundColor: "#EEF2FF",
+                                  color: "#4338CA",
+                                  border: "1px solid #C7D2FE",
+                                }}
+                              >
+                                <Building2 size={12} />
+                                {p.agency_name}
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: 12, color: "#9ca3af" }}>—</span>
+                            )}
                           </td>
                           <td>
                             {p.approval_status === "approved" && (
@@ -465,6 +599,7 @@ export default function AdminPromotersPage() {
                     </div>
                     <span style={{ fontSize: 12, color: "#64748B" }}>
                       Registered phone: {currentPromoter.phone}
+                      {currentPromoter.agency_name ? ` • Agency: ${currentPromoter.agency_name}` : ""}
                     </span>
                   </div>
 
@@ -834,6 +969,128 @@ export default function AdminPromotersPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Add / Manage Agencies */}
+      {agencyModalOpen && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.55)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 16 }}>
+          <div style={{ backgroundColor: "#fff", borderRadius: 16, maxWidth: 460, width: "100%", padding: 24, boxShadow: "0 20px 30px -10px rgba(0, 0, 0, 0.2)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: "#EEF2FF", color: "#4f46e5", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Building2 size={18} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: 0 }}>Promoter Agencies</h3>
+                  <p style={{ fontSize: 12, color: "#64748b", margin: 0 }}>Create agencies selectable in promoter signup</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setAgencyModalOpen(false)}
+                style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer" }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {agencyModalError && (
+              <div style={{ padding: "8px 12px", backgroundColor: "#fee2e2", color: "#b91c1c", borderRadius: 8, marginBottom: 12, fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                <AlertCircle size={14} /> {agencyModalError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateAgency} style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+              <input
+                type="text"
+                value={newAgencyName}
+                onChange={(e) => {
+                  setNewAgencyName(e.target.value);
+                  if (agencyModalError) setAgencyModalError("");
+                }}
+                placeholder="Add a new agency (e.g. Delhi Field Force)"
+                style={{
+                  flex: 1,
+                  padding: "9px 12px",
+                  borderRadius: 8,
+                  border: "1px solid #d1d5db",
+                  fontSize: 13,
+                }}
+                autoFocus
+                required
+              />
+              <button
+                type="submit"
+                disabled={agencySaving || newAgencyName.trim().length < 2}
+                style={{
+                  padding: "9px 16px",
+                  borderRadius: 8,
+                  backgroundColor: "#4f46e5",
+                  color: "#fff",
+                  border: "none",
+                  fontWeight: 600,
+                  fontSize: 13,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                {agencySaving ? <Loader2 size={14} className="admin-spin" /> : <Plus size={14} />}
+                Add
+              </button>
+            </form>
+
+            <div style={{ borderTop: "1px solid #e5e7eb", paddingTop: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
+                Active Agencies ({agencies.length})
+              </div>
+              {agencies.length === 0 ? (
+                <div style={{ padding: "18px 12px", textAlign: "center", fontSize: 13, color: "#6b7280", backgroundColor: "#f8fafc", borderRadius: 10 }}>
+                  No agencies added yet. Add your first agency above.
+                </div>
+              ) : (
+                <div style={{ maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                  {agencies.map((a) => (
+                    <div
+                      key={a.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "8px 12px",
+                        borderRadius: 8,
+                        backgroundColor: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                      }}
+                    >
+                      <div>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}>{a.name}</span>
+                        <span style={{ fontSize: 11.5, color: "#64748b", marginLeft: 8 }}>
+                          ({a.promoter_count || 0} promoters)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAgency(a.id, a.name)}
+                        disabled={agencySaving}
+                        title="Remove agency"
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "#dc2626",
+                          cursor: "pointer",
+                          padding: 4,
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
