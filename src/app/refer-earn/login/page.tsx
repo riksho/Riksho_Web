@@ -284,7 +284,7 @@ export default function PromoterLoginPage() {
 
       <div className="admin-login-container">
         <div className="admin-login-card-wrapper">
-          <div className="admin-login-card">
+          <div className="admin-login-card" style={{ overflow: "visible" }}>
             {/* Left Illustration Panel */}
             <div
               className="admin-login-ill"
@@ -531,7 +531,7 @@ export default function PromoterLoginPage() {
                               border: "1.5px solid #E2E8F0",
                               borderRadius: "14px",
                               boxShadow: "0 14px 28px -6px rgba(15, 23, 42, 0.16)",
-                              zIndex: 40,
+                              zIndex: 9999,
                               maxHeight: "210px",
                               overflowY: "auto",
                               padding: "6px",
