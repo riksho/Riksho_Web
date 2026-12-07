@@ -6,8 +6,6 @@ import { promoterSupabase } from "@/lib/supabaseAdminClient";
 import { portalFetch } from "@/lib/portalFetch";
 import {
   Users,
-  Wallet,
-  TrendingUp,
   QrCode,
   CheckCircle2,
   AlertCircle,
@@ -15,7 +13,6 @@ import {
   RefreshCw,
   LogOut,
   Sparkles,
-  CreditCard,
   Building,
   X,
   LayoutDashboard,
@@ -31,7 +28,6 @@ export default function PromoterDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<"recruits" | "payouts">("recruits");
   const [approvalStatus, setApprovalStatus] = useState<"unregistered" | "approved" | "rejected">("unregistered");
   const [promoterProfile, setPromoterProfile] = useState<any>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -54,19 +50,6 @@ export default function PromoterDashboard() {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const isLinkingRef = useRef(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  // Payout Modal State
-  const [payoutOpen, setPayoutOpen] = useState(false);
-  const [payoutAmount, setPayoutAmount] = useState("");
-  const [payoutMethod, setPayoutMethod] = useState<"upi" | "bank">("upi");
-  const [upiId, setUpiId] = useState("");
-  const [bankAccountNo, setBankAccountNo] = useState("");
-  const [bankIfsc, setBankIfsc] = useState("");
-  const [bankName, setBankName] = useState("");
-  const [accountHolderName, setAccountHolderName] = useState("");
-  const [payoutLoading, setPayoutLoading] = useState(false);
-  const [payoutError, setPayoutError] = useState("");
-  const [payoutSuccess, setPayoutSuccess] = useState("");
 
   const evaluateStatus = useCallback(async () => {
     try {
@@ -92,13 +75,6 @@ export default function PromoterDashboard() {
       try {
         const res = await portalFetch("/promoters/dashboard");
         setData(res);
-        if (res.promoter) {
-          if (res.promoter.upi_id) setUpiId(res.promoter.upi_id);
-          if (res.promoter.bank_account_no) setBankAccountNo(res.promoter.bank_account_no);
-          if (res.promoter.bank_ifsc) setBankIfsc(res.promoter.bank_ifsc);
-          if (res.promoter.bank_name) setBankName(res.promoter.bank_name);
-          if (res.promoter.account_holder_name) setAccountHolderName(res.promoter.account_holder_name);
-        }
       } catch {}
     } catch (err: any) {
       console.warn("evaluateStatus fetch error:", err);
@@ -319,64 +295,6 @@ export default function PromoterDashboard() {
     }
   };
 
-  const handleRequestPayout = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPayoutError("");
-    setPayoutSuccess("");
-
-    const amountInRupees = parseFloat(payoutAmount);
-    if (isNaN(amountInRupees) || amountInRupees < 10) {
-      setPayoutError("Minimum payout request is ₹10.");
-      return;
-    }
-
-    const availableRupees = (data?.stats?.available_balance || 0) / 100;
-    if (amountInRupees > availableRupees) {
-      setPayoutError(`Amount exceeds available balance of ₹${availableRupees.toFixed(2)}.`);
-      return;
-    }
-
-    if (payoutMethod === "upi" && !upiId.trim()) {
-      setPayoutError("Please enter your UPI ID.");
-      return;
-    }
-
-    if (payoutMethod === "bank") {
-      if (!bankAccountNo.trim() || !bankIfsc.trim() || !accountHolderName.trim()) {
-        setPayoutError("Please fill in all mandatory bank details.");
-        return;
-      }
-    }
-
-    setPayoutLoading(true);
-    try {
-      await portalFetch("/promoters/payout-request", {
-        method: "POST",
-        body: JSON.stringify({
-          amount: Math.round(amountInRupees * 100),
-          payout_method: payoutMethod,
-          upi_id: payoutMethod === "upi" ? upiId.trim() : undefined,
-          bank_account_no: payoutMethod === "bank" ? bankAccountNo.trim() : undefined,
-          bank_ifsc: payoutMethod === "bank" ? bankIfsc.trim().toUpperCase() : undefined,
-          bank_name: payoutMethod === "bank" ? bankName.trim() : undefined,
-          account_holder_name: payoutMethod === "bank" ? accountHolderName.trim() : undefined,
-        }),
-      });
-
-      setPayoutSuccess("Withdrawal request submitted! Payout will be processed to your account.");
-      setPayoutAmount("");
-      await evaluateStatus();
-      setTimeout(() => {
-        setPayoutOpen(false);
-        setPayoutSuccess("");
-      }, 2500);
-    } catch (err: any) {
-      setPayoutError(err.message || "Failed to submit payout request.");
-    } finally {
-      setPayoutLoading(false);
-    }
-  };
-
   const handleSignOut = async () => {
     setIsLoggingOut(true);
     try {
@@ -398,9 +316,8 @@ export default function PromoterDashboard() {
   }
 
   const promoter = data?.promoter || promoterProfile || {};
-  const stats = data?.stats || { total_recruits: 0, total_earnings: 0, available_balance: 0, withdrawn_amount: 0 };
+  const stats = data?.stats || { total_recruits: 0 };
   const referrals = data?.referrals || [];
-  const payouts = data?.payouts || [];
 
   return (
     <div className="admin-layout">
@@ -432,25 +349,11 @@ export default function PromoterDashboard() {
         <nav className="admin-sidebar-nav">
           <div className="admin-nav-section-label">Promoter Hub</div>
           <button
-            onClick={() => {
-              setActiveTab("recruits");
-              setMobileNavOpen(false);
-            }}
-            className={`admin-nav-item ${activeTab === "recruits" ? "active" : ""}`}
+            onClick={() => setMobileNavOpen(false)}
+            className="admin-nav-item active"
             style={{ width: "100%", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
           >
             <LayoutDashboard /> Overview & Recruits
-          </button>
-
-          <button
-            onClick={() => {
-              setActiveTab("payouts");
-              setMobileNavOpen(false);
-            }}
-            className={`admin-nav-item ${activeTab === "payouts" ? "active" : ""}`}
-            style={{ width: "100%", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
-          >
-            <Wallet /> Payout History
           </button>
         </nav>
       </aside>
@@ -529,128 +432,86 @@ export default function PromoterDashboard() {
             <div>
               <h1 className="admin-page-title">Promoter Dashboard</h1>
               <p className="admin-page-subtitle">
-                Recruit drivers on the field, verify onboarding QR codes, and earn 20 coins per driver.
+                Recruit drivers on the field and verify onboarding QR codes directly from your phone.
               </p>
             </div>
 
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", width: "100%", maxWidth: "380px" }}>
+            <div style={{ display: "flex", gap: "10px" }}>
               <button
                 onClick={() => {
                   isLinkingRef.current = false;
                   setScannerOpen(true);
                 }}
                 className="admin-btn admin-btn-primary"
-                style={{ gap: "8px", flex: 1, minWidth: "140px", justifyContent: "center" }}
+                style={{ gap: "8px", minWidth: "180px", justifyContent: "center" }}
               >
                 <QrCode size={16} /> Scan Driver QR
-              </button>
-
-              <button
-                onClick={() => setPayoutOpen(true)}
-                disabled={stats.available_balance < 1000}
-                className="admin-btn admin-btn-secondary"
-                style={{ gap: "8px", flex: 1, minWidth: "140px", justifyContent: "center" }}
-              >
-                <Wallet size={16} /> Withdraw Payout
               </button>
             </div>
           </div>
 
-          {/* Stats Grid matching Riksho Admin */}
-          <div className="admin-stats-grid" style={{ marginBottom: "28px" }}>
+          {/* Focused Stat Box + Referral & Payout Info Card */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: "16px",
+              marginBottom: "28px",
+            }}
+          >
             <div className="admin-stat-card">
               <div className="admin-stat-head">
-                <span className="admin-stat-title">Total Recruits</span>
+                <span className="admin-stat-title">Drivers Referred Successfully</span>
                 <span className="admin-stat-icon cyan">
                   <Users size={18} />
                 </span>
               </div>
               <div className="admin-stat-value">{stats.total_recruits}</div>
               <div style={{ fontSize: "12px", color: "var(--admin-muted)", marginTop: "4px" }}>
-                Verified driver recruits
+                Total verified driver referrals
               </div>
             </div>
 
-            <div className="admin-stat-card">
-              <div className="admin-stat-head">
-                <span className="admin-stat-title">Total Earnings</span>
-                <span className="admin-stat-icon green">
-                  <TrendingUp size={18} />
-                </span>
+            <div
+              className="admin-stat-card"
+              style={{
+                borderColor: "#C7D2FE",
+                backgroundColor: "#F5F7FF",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                gap: "8px",
+              }}
+            >
+              <div style={{ fontSize: "13.5px", fontWeight: 700, color: "#0F172A", lineHeight: 1.5 }}>
+                1. 1 referral = ₹20 (20 rs.)
               </div>
-              <div className="admin-stat-value" style={{ color: "#059669" }}>
-                {Math.round(stats.total_earnings / 100)} Coins
-              </div>
-              <div style={{ fontSize: "12px", color: "var(--admin-muted)", marginTop: "4px" }}>
-                ₹{(stats.total_earnings / 100).toFixed(2)} lifetime earned
-              </div>
-            </div>
-
-            <div className="admin-stat-card" style={{ borderColor: "#C7D2FE", backgroundColor: "#F5F7FF" }}>
-              <div className="admin-stat-head">
-                <span className="admin-stat-title" style={{ color: "#4338CA", fontWeight: 700 }}>
-                  Available Balance
-                </span>
-                <span className="admin-stat-icon" style={{ backgroundColor: "#EEF2FF", color: "#4338CA" }}>
-                  <Wallet size={18} />
-                </span>
-              </div>
-              <div className="admin-stat-value" style={{ color: "#4338CA" }}>
-                {Math.round(stats.available_balance / 100)} Coins
-              </div>
-              <div style={{ fontSize: "12px", color: "#6366F1", marginTop: "4px" }}>
-                ₹{(stats.available_balance / 100).toFixed(2)} ready for payout
-              </div>
-            </div>
-
-            <div className="admin-stat-card">
-              <div className="admin-stat-head">
-                <span className="admin-stat-title">Withdrawn Sum</span>
-                <span className="admin-stat-icon amber">
-                  <CreditCard size={18} />
-                </span>
-              </div>
-              <div className="admin-stat-value">
-                {Math.round(stats.withdrawn_amount / 100)} Coins
-              </div>
-              <div style={{ fontSize: "12px", color: "var(--admin-muted)", marginTop: "4px" }}>
-                ₹{(stats.withdrawn_amount / 100).toFixed(2)} transferred to UPI/Bank
+              <div style={{ fontSize: "13px", fontWeight: 500, color: "#334155", lineHeight: 1.5 }}>
+                2. To request payout, refer to your agency or if registered individually email us at{" "}
+                <a
+                  href="mailto:team.anga9@gmail.com"
+                  style={{ color: "#4338CA", fontWeight: 700, textDecoration: "underline" }}
+                >
+                  team.anga9@gmail.com
+                </a>
               </div>
             </div>
           </div>
 
-          {/* Section Tabs */}
+          {/* Section Header */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--admin-border)", marginBottom: "20px" }}>
             <div style={{ display: "flex", gap: "20px" }}>
-              <button
-                onClick={() => setActiveTab("recruits")}
+              <div
                 style={{
                   padding: "10px 4px",
-                  borderBottom: activeTab === "recruits" ? "2px solid #4338CA" : "2px solid transparent",
+                  borderBottom: "2px solid #4338CA",
                   fontWeight: 700,
                   fontSize: 14,
-                  color: activeTab === "recruits" ? "#4338CA" : "#64748b",
-                  background: "none",
-                  cursor: "pointer",
+                  color: "#4338CA",
                 }}
               >
-                Recruited Drivers ({referrals.length})
-              </button>
-
-              <button
-                onClick={() => setActiveTab("payouts")}
-                style={{
-                  padding: "10px 4px",
-                  borderBottom: activeTab === "payouts" ? "2px solid #4338CA" : "2px solid transparent",
-                  fontWeight: 700,
-                  fontSize: 14,
-                  color: activeTab === "payouts" ? "#4338CA" : "#64748b",
-                  background: "none",
-                  cursor: "pointer",
-                }}
-              >
-                Payout History ({payouts.length})
-              </button>
+                Drivers Referred Successfully ({referrals.length})
+              </div>
             </div>
 
             <button
@@ -670,148 +531,71 @@ export default function PromoterDashboard() {
             </button>
           </div>
 
-          {/* TAB 1: Recruits Table */}
-          {activeTab === "recruits" && (
-            <div className="admin-table-container">
-              {referrals.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "48px 16px" }}>
-                  <Users size={36} color="#94a3b8" style={{ margin: "0 auto 12px auto" }} />
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 4 }}>No Driver Recruits Yet</h3>
-                  <p style={{ fontSize: 13, color: "#64748b", maxWidth: 360, margin: "0 auto 16px auto" }}>
-                    Scan the QR code on a newly onboarded driver's phone to verify your recruit and earn 20 Riksho Coins (₹20) immediately!
-                  </p>
-                  <button
-                    onClick={() => {
-                      isLinkingRef.current = false;
-                      setScannerOpen(true);
-                    }}
-                    className="admin-btn admin-btn-primary admin-btn-sm"
-                  >
-                    Scan First Driver
-                  </button>
-                </div>
-              ) : (
-                <div className="admin-table-scroll">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>Driver Name</th>
-                        <th>Phone Number</th>
-                        <th>Date Verified</th>
-                        <th>Reward (Coins)</th>
-                        <th style={{ textAlign: "right" }}>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {referrals.map((r: any) => {
-                        const isLate = r.driver_name?.includes("[TEST]") || r.driver_name?.includes("[LATE]") || r.is_test;
-                        const cleanName = r.driver_name?.replace(/\[(TEST|LATE)\]/gi, "").trim() || "Riksho Partner";
-                        return (
-                          <tr key={r.id}>
-                            <td style={{ fontWeight: 600, color: "#0F172A" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                <span>{cleanName}</span>
-                                {isLate && (
-                                  <span style={{ fontSize: 10, fontWeight: 800, background: "#FEF3C7", color: "#B45309", padding: "2px 6px", borderRadius: 4, border: "1px solid #FDE68A" }}>
-                                    LATE
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td style={{ fontFamily: "monospace", color: "#64748b" }}>
-                              {r.driver_phone || "—"}
-                            </td>
-                            <td style={{ color: "#64748b" }}>
-                              {new Date(r.created_at).toLocaleDateString()} {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                            </td>
-                            <td style={{ fontWeight: 700, color: "#059669" }}>
-                              <div>+20 Riksho Coins</div>
-                              <div style={{ fontSize: 11, color: "#64748B", fontWeight: 500 }}>₹{(r.reward_amount / 100).toFixed(2)}</div>
-                            </td>
-                            <td style={{ textAlign: "right" }}>
-                              <span className="admin-chip" style={{ backgroundColor: "#ECFDF5", color: "#047857" }}>
-                                <CheckCircle2 size={12} /> Verified
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 2: Payouts Table */}
-          {activeTab === "payouts" && (
-            <div className="admin-table-container">
-              {payouts.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "48px 16px" }}>
-                  <Wallet size={36} color="#94a3b8" style={{ margin: "0 auto 12px auto" }} />
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 4 }}>No Payout Requests Yet</h3>
-                  <p style={{ fontSize: 13, color: "#64748b", maxWidth: 360, margin: "0 auto" }}>
-                    Once you accumulate at least ₹10 in available balance, you can submit a withdrawal request.
-                  </p>
-                </div>
-              ) : (
-                <div className="admin-table-scroll">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>Requested Date</th>
-                        <th>Amount</th>
-                        <th>Payout Method & Destination</th>
-                        <th>Transaction Ref / Note</th>
-                        <th style={{ textAlign: "right" }}>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {payouts.map((p: any) => (
-                        <tr key={p.id}>
+          {/* Recruited Drivers Table */}
+          <div className="admin-table-container">
+            {referrals.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "48px 16px" }}>
+                <Users size={36} color="#94a3b8" style={{ margin: "0 auto 12px auto" }} />
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 4 }}>No Drivers Referred Yet</h3>
+                <p style={{ fontSize: 13, color: "#64748b", maxWidth: 360, margin: "0 auto 16px auto" }}>
+                  Scan the QR code on a newly onboarded driver&apos;s phone to verify your referral immediately.
+                </p>
+                <button
+                  onClick={() => {
+                    isLinkingRef.current = false;
+                    setScannerOpen(true);
+                  }}
+                  className="admin-btn admin-btn-primary admin-btn-sm"
+                >
+                  Scan First Driver
+                </button>
+              </div>
+            ) : (
+              <div className="admin-table-scroll">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Driver Name</th>
+                      <th>Phone Number</th>
+                      <th>Date Verified</th>
+                      <th style={{ textAlign: "right" }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {referrals.map((r: any) => {
+                      const isLate = r.driver_name?.includes("[TEST]") || r.driver_name?.includes("[LATE]") || r.is_test;
+                      const cleanName = r.driver_name?.replace(/\[(TEST|LATE)\]/gi, "").trim() || "Riksho Partner";
+                      return (
+                        <tr key={r.id}>
+                          <td style={{ fontWeight: 600, color: "#0F172A" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <span>{cleanName}</span>
+                              {isLate && (
+                                <span style={{ fontSize: 10, fontWeight: 800, background: "#FEF3C7", color: "#B45309", padding: "2px 6px", borderRadius: 4, border: "1px solid #FDE68A" }}>
+                                  LATE
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td style={{ fontFamily: "monospace", color: "#64748b" }}>
+                            {r.driver_phone || "—"}
+                          </td>
                           <td style={{ color: "#64748b" }}>
-                            {new Date(p.requested_at).toLocaleDateString()} {new Date(p.requested_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </td>
-                          <td style={{ fontWeight: 700, color: "#0F172A" }}>
-                            ₹{(p.amount / 100).toFixed(2)}
-                          </td>
-                          <td>
-                            {p.payout_method === "upi" ? (
-                              <div style={{ fontFamily: "monospace", color: "#4338CA" }}>UPI: {p.upi_id}</div>
-                            ) : (
-                              <div>
-                                <strong style={{ color: "#0F172A" }}>{p.bank_name || "Bank"}</strong> (A/C: {p.bank_account_no})
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ fontFamily: "monospace", fontSize: 12, color: "#64748b" }}>
-                            {p.transaction_ref ? `Txn: ${p.transaction_ref}` : p.admin_notes || "—"}
+                            {new Date(r.created_at).toLocaleDateString()} {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </td>
                           <td style={{ textAlign: "right" }}>
-                            {p.status === "paid" && (
-                              <span className="admin-chip" style={{ backgroundColor: "#ECFDF5", color: "#047857" }}>
-                                <CheckCircle2 size={12} /> Paid
-                              </span>
-                            )}
-                            {p.status === "pending" && (
-                              <span className="admin-chip" style={{ backgroundColor: "#FEF3C7", color: "#B45309" }}>
-                                <Clock size={12} /> In Review
-                              </span>
-                            )}
-                            {p.status === "rejected" && (
-                              <span className="admin-chip" style={{ backgroundColor: "#FEE2E2", color: "#DC2626" }}>
-                                <AlertCircle size={12} /> Rejected
-                              </span>
-                            )}
+                            <span className="admin-chip" style={{ backgroundColor: "#ECFDF5", color: "#047857" }}>
+                              <CheckCircle2 size={12} /> Verified
+                            </span>
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </main>
 
@@ -1015,11 +799,10 @@ export default function PromoterDashboard() {
                 </div>
               )}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px dashed #CBD5E1", paddingTop: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "#059669" }}>Reward Added:</span>
-                <div style={{ textAlign: "right" }}>
-                  <strong style={{ fontSize: 18, fontWeight: 900, color: "#059669" }}>+20 Riksho Coins</strong>
-                  <div style={{ fontSize: 12, color: "#64748B", fontWeight: 500 }}>(Value: ₹{(scanSuccessModal.reward_amount / 100).toFixed(2)})</div>
-                </div>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#059669" }}>Referral Status:</span>
+                <span className="admin-chip" style={{ backgroundColor: "#ECFDF5", color: "#047857" }}>
+                  <CheckCircle2 size={12} /> Verified
+                </span>
               </div>
             </div>
 
@@ -1166,8 +949,8 @@ export default function PromoterDashboard() {
               <Clock size={16} style={{ flexShrink: 0, marginTop: 2, color: alreadyRecruitedModal.is_you ? "#059669" : "#D97706" }} />
               <span>
                 {alreadyRecruitedModal.is_you
-                  ? "You have already earned 20 Riksho Coins (₹20) for this driver. Driver rewards are granted once per unique driver partner."
-                  : "Referral coins cannot be claimed multiple times for the same vehicle or driver account."}
+                  ? "You have already verified this driver in your referral list. Each driver partner can only be referred once."
+                  : "Each unique driver partner account can only be verified once."}
               </span>
             </div>
 
@@ -1195,192 +978,6 @@ export default function PromoterDashboard() {
         </div>
       )}
 
-      {/* DIALOG 5: Withdrawal Request Modal */}
-      {payoutOpen && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
-          <div style={{ backgroundColor: "#FFFFFF", borderRadius: 20, border: "1.5px solid #0F172A", maxWidth: 440, width: "100%", padding: 24, boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Wallet size={20} color="#059669" />
-                <h3 style={{ fontSize: 17, fontWeight: 800, color: "#0F172A" }}>Request Withdrawal</h3>
-              </div>
-              <button
-                onClick={() => setPayoutOpen(false)}
-                style={{ background: "none", border: "none", color: "#64748B", cursor: "pointer" }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0", padding: "12px 16px", borderRadius: 12, display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, marginBottom: 16 }}>
-              <span style={{ color: "#64748B" }}>Available Balance:</span>
-              <strong style={{ color: "#059669", fontSize: 16 }}>₹{(stats.available_balance / 100).toFixed(2)}</strong>
-            </div>
-
-            {payoutError && (
-              <div className="admin-error-box" style={{ marginBottom: 14 }}>
-                <AlertCircle size={16} />
-                <span>{payoutError}</span>
-              </div>
-            )}
-
-            {payoutSuccess && (
-              <div style={{ backgroundColor: "#ECFDF5", border: "1px solid #A7F3D0", color: "#047857", padding: 14, borderRadius: 12, marginBottom: 14, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>
-                <CheckCircle2 size={16} />
-                <span>{payoutSuccess}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleRequestPayout}>
-              <div className="admin-field-group">
-                <label className="admin-field-label">Amount to Withdraw (₹)</label>
-                <div className="admin-input-wrapper">
-                  <span style={{ position: "absolute", left: 14, fontWeight: 700, color: "#64748B" }}>₹</span>
-                  <input
-                    type="number"
-                    step="1"
-                    min="10"
-                    max={(stats.available_balance / 100)}
-                    required
-                    value={payoutAmount}
-                    onChange={(e) => setPayoutAmount(e.target.value)}
-                    placeholder="e.g. 100"
-                    className="admin-input"
-                    style={{ paddingLeft: 32, width: "100%" }}
-                  />
-                </div>
-              </div>
-
-              <div className="admin-field-group">
-                <label className="admin-field-label">Payout Method</label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <button
-                    type="button"
-                    onClick={() => setPayoutMethod("upi")}
-                    style={{
-                      padding: "9px 12px",
-                      borderRadius: 10,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      border: payoutMethod === "upi" ? "1.5px solid #4338CA" : "1px solid #CBD5E1",
-                      backgroundColor: payoutMethod === "upi" ? "#EEF2FF" : "#FFFFFF",
-                      color: payoutMethod === "upi" ? "#4338CA" : "#64748B",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Wallet size={14} /> UPI ID
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPayoutMethod("bank")}
-                    style={{
-                      padding: "9px 12px",
-                      borderRadius: 10,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      border: payoutMethod === "bank" ? "1.5px solid #4338CA" : "1px solid #CBD5E1",
-                      backgroundColor: payoutMethod === "bank" ? "#EEF2FF" : "#FFFFFF",
-                      color: payoutMethod === "bank" ? "#4338CA" : "#64748B",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Building size={14} /> Bank Account
-                  </button>
-                </div>
-              </div>
-
-              {payoutMethod === "upi" && (
-                <div className="admin-field-group">
-                  <label className="admin-field-label">UPI ID / VPA *</label>
-                  <input
-                    type="text"
-                    required
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="mobile@paytm or user@okhdfcbank"
-                    className="admin-input"
-                    style={{ width: "100%", fontFamily: "monospace" }}
-                  />
-                </div>
-              )}
-
-              {payoutMethod === "bank" && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div className="admin-field-group">
-                    <label className="admin-field-label">Account Holder Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={accountHolderName}
-                      onChange={(e) => setAccountHolderName(e.target.value)}
-                      placeholder="Account holder's name"
-                      className="admin-input"
-                      style={{ width: "100%" }}
-                    />
-                  </div>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                    <div className="admin-field-group">
-                      <label className="admin-field-label">Account Number *</label>
-                      <input
-                        type="text"
-                        required
-                        value={bankAccountNo}
-                        onChange={(e) => setBankAccountNo(e.target.value)}
-                        placeholder="Account Number"
-                        className="admin-input"
-                        style={{ width: "100%", fontFamily: "monospace" }}
-                      />
-                    </div>
-                    <div className="admin-field-group">
-                      <label className="admin-field-label">IFSC Code *</label>
-                      <input
-                        type="text"
-                        required
-                        value={bankIfsc}
-                        onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
-                        placeholder="SBIN0001234"
-                        className="admin-input"
-                        style={{ width: "100%", fontFamily: "monospace", textTransform: "uppercase" }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="admin-field-group">
-                    <label className="admin-field-label">Bank Name (Optional)</label>
-                    <input
-                      type="text"
-                      value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                      placeholder="e.g. State Bank of India"
-                      className="admin-input"
-                      style={{ width: "100%" }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={payoutLoading || !payoutAmount}
-                className="admin-btn admin-btn-primary"
-                style={{ width: "100%", marginTop: 8 }}
-              >
-                {payoutLoading ? <RefreshCw className="admin-spin" size={16} /> : "Submit Withdrawal Request"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

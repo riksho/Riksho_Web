@@ -288,6 +288,30 @@ export default function AdminPromotersPage() {
         </div>
       )}
 
+      {/* Referral & Payout Policy Summary */}
+      <div
+        style={{
+          padding: "14px 18px",
+          backgroundColor: "#F5F7FF",
+          border: "1px solid #C7D2FE",
+          borderRadius: 12,
+          marginBottom: 20,
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+        }}
+      >
+        <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>
+          1. 1 referral = ₹20 (20 rs.)
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: "#334155" }}>
+          2. To request payout, refer to your agency or if registered individually email us at{" "}
+          <a href="mailto:team.anga9@gmail.com" style={{ color: "#4338CA", fontWeight: 700, textDecoration: "underline" }}>
+            team.anga9@gmail.com
+          </a>
+        </div>
+      </div>
+
       {/* Navigation Tabs & Filter */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e5e7eb", marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 16 }}>
@@ -368,7 +392,8 @@ export default function AdminPromotersPage() {
               <option value="rejected">Rejected</option>
             </>
           )}
-        </select>
+          </select>
+        </div>
       </div>
 
       {/* TAB 1: Promoters Table */}
