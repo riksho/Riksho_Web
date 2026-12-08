@@ -20,6 +20,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  ShieldCheck,
 } from "lucide-react";
 
 interface DusmintPartner {
@@ -38,6 +39,18 @@ interface DusmintPartner {
   score: number;
   status: string;
   payoutVpa: string | null;
+  panNumber: string | null;
+  aadhaarNumber: string | null;
+  aadhaarMasked: string | null;
+  bankName: string | null;
+  branchName: string | null;
+  ifscCode: string | null;
+  bankAccountNumber: string | null;
+  bankAccountLast4: string | null;
+  bankAccountMasked: string | null;
+  accountHolderName: string | null;
+  bankVerified: boolean;
+  bankVerificationMethod: string | null;
   shopPhotos: string[];
   createdAt: string;
 }
@@ -81,7 +94,19 @@ export default function DusmintPartnersPage() {
         isOpen: p.isOpen ?? p.is_open ?? false,
         score: p.score ?? 0,
         status: p.status || "pending",
-        payoutVpa: p.payoutVpa || p.bank_or_upi || null,
+        payoutVpa: p.payoutVpa || null,
+        panNumber: p.panNumber || p.pan_number || null,
+        aadhaarNumber: p.aadhaarNumber || p.aadhaar_number || null,
+        aadhaarMasked: p.aadhaarMasked || p.aadhaar_masked || null,
+        bankName: p.bankName || p.bank_name || null,
+        branchName: p.branchName || p.branch_name || null,
+        ifscCode: p.ifscCode || p.ifsc_code || null,
+        bankAccountNumber: p.bankAccountNumber || null,
+        bankAccountLast4: p.bankAccountLast4 || p.bank_account_last4 || null,
+        bankAccountMasked: p.bankAccountMasked || p.bank_account_masked || null,
+        accountHolderName: p.accountHolderName || p.account_holder_name || null,
+        bankVerified: Boolean(p.bankVerified ?? p.bank_verified),
+        bankVerificationMethod: p.bankVerificationMethod || p.bank_verification_method || null,
         shopPhotos: p.shopPhotos || p.shop_photo_urls || [],
         createdAt: p.createdAt || p.created_at || "",
       }));
@@ -298,7 +323,7 @@ export default function DusmintPartnersPage() {
                     OWNER CONTACT
                   </th>
                   <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)" }}>
-                    PAYMENT ID
+                    PAYOUT BANK
                   </th>
                   <th style={{ padding: "14px 20px", borderBottom: "1px solid var(--admin-border)", fontSize: "12px", fontWeight: "700", color: "var(--admin-muted)", textAlign: "right" }}>
                     ACTIONS
@@ -384,24 +409,35 @@ export default function DusmintPartnersPage() {
                           </div>
                         </td>
 
-                        {/* 4. Payment ID */}
+                        {/* 4. Payout Bank */}
                         <td style={{ padding: "16px 20px", verticalAlign: "middle" }}>
-                          {p.payoutVpa ? (
-                            <div
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                padding: "4px 10px",
-                                backgroundColor: "#F8FAFC",
-                                borderRadius: "6px",
-                                border: "1px solid #E2E8F0",
-                                fontSize: "12px",
-                                fontWeight: "600",
-                                color: "#334155",
-                              }}
-                            >
-                              <CreditCard size={13} color="#047A36" /> {p.payoutVpa}
+                          {p.bankAccountLast4 || p.payoutVpa ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                              <div
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "6px",
+                                  padding: "4px 10px",
+                                  backgroundColor: p.bankVerified ? "#ECFDF5" : "#F8FAFC",
+                                  borderRadius: "6px",
+                                  border: p.bankVerified ? "1px solid #A7F3D0" : "1px solid #E2E8F0",
+                                  fontSize: "12px",
+                                  fontWeight: "600",
+                                  color: p.bankVerified ? "#047A36" : "#334155",
+                                  width: "fit-content",
+                                }}
+                              >
+                                <CreditCard size={13} color={p.bankVerified ? "#047A36" : "#64748B"} />
+                                {p.bankName && p.bankAccountLast4
+                                  ? `${p.bankName} •••• ${p.bankAccountLast4}`
+                                  : p.payoutVpa}
+                              </div>
+                              {p.ifscCode && (
+                                <span style={{ fontSize: "11px", color: "var(--admin-muted)", fontFamily: "monospace" }}>
+                                  IFSC: {p.ifscCode}
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <span style={{ fontSize: "12px", color: "var(--admin-muted-soft)" }}>—</span>
@@ -724,33 +760,131 @@ export default function DusmintPartnersPage() {
                 </div>
               </div>
 
-              {/* Payment ID */}
+              {/* Owner KYC: PAN & Aadhaar */}
               <div>
                 <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
-                  Payout Payment ID (UPI / Bank)
+                  Owner KYC Documents (PAN & Aadhaar)
                 </span>
-                <div style={{ marginTop: "4px" }}>
-                  {selectedPartner.payoutVpa ? (
+                <div
+                  style={{
+                    marginTop: "6px",
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "10px",
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: "8px 10px",
+                      backgroundColor: "white",
+                      borderRadius: "8px",
+                      border: "1px solid #E2E8F0",
+                    }}
+                  >
+                    <div style={{ fontSize: "11px", color: "var(--admin-muted)" }}>PAN Number</div>
+                    <div style={{ fontSize: "13px", fontWeight: "700", fontFamily: "monospace", color: "var(--admin-ink)", marginTop: "2px" }}>
+                      {selectedPartner.panNumber || "Not submitted"}
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      padding: "8px 10px",
+                      backgroundColor: "white",
+                      borderRadius: "8px",
+                      border: "1px solid #E2E8F0",
+                    }}
+                  >
+                    <div style={{ fontSize: "11px", color: "var(--admin-muted)" }}>Aadhaar Number</div>
+                    <div style={{ fontSize: "13px", fontWeight: "700", fontFamily: "monospace", color: "var(--admin-ink)", marginTop: "2px" }}>
+                      {selectedPartner.aadhaarNumber || selectedPartner.aadhaarMasked || "Not submitted"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Verified Bank Account */}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                    Payout Bank Account
+                  </span>
+                  {selectedPartner.bankVerified ? (
                     <span
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        gap: "6px",
-                        padding: "4px 10px",
-                        backgroundColor: "white",
-                        borderRadius: "6px",
-                        border: "1px solid #CBD5E1",
-                        fontSize: "13px",
+                        gap: "4px",
+                        fontSize: "11px",
                         fontWeight: "700",
                         color: "#047A36",
+                        backgroundColor: "#DCFCE7",
+                        padding: "2px 8px",
+                        borderRadius: "999px",
                       }}
                     >
-                      <CreditCard size={14} color="#047A36" /> {selectedPartner.payoutVpa}
+                      <ShieldCheck size={12} /> Verified
                     </span>
                   ) : (
-                    <span style={{ fontSize: "13px", color: "var(--admin-muted-soft)" }}>Not configured</span>
+                    <span
+                      style={{
+                        fontSize: "11px",
+                        fontWeight: "600",
+                        color: "#B45309",
+                        backgroundColor: "#FEF3C7",
+                        padding: "2px 8px",
+                        borderRadius: "999px",
+                      }}
+                    >
+                      Pending Verification
+                    </span>
                   )}
                 </div>
+
+                {selectedPartner.bankAccountNumber || selectedPartner.bankAccountLast4 || selectedPartner.payoutVpa ? (
+                  <div
+                    style={{
+                      marginTop: "6px",
+                      padding: "10px 12px",
+                      backgroundColor: "white",
+                      borderRadius: "8px",
+                      border: "1px solid #CBD5E1",
+                      display: "grid",
+                      gridTemplateColumns: "1fr 1fr",
+                      gap: "8px",
+                      fontSize: "12px",
+                    }}
+                  >
+                    <div>
+                      <div style={{ color: "var(--admin-muted)", fontSize: "11px" }}>Bank & Branch</div>
+                      <div style={{ fontWeight: "700", color: "var(--admin-ink)", marginTop: "1px" }}>
+                        {selectedPartner.bankName || "—"}
+                        {selectedPartner.branchName ? ` • ${selectedPartner.branchName}` : ""}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ color: "var(--admin-muted)", fontSize: "11px" }}>Account Holder</div>
+                      <div style={{ fontWeight: "700", color: "var(--admin-ink)", marginTop: "1px" }}>
+                        {selectedPartner.accountHolderName || selectedPartner.ownerName}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ color: "var(--admin-muted)", fontSize: "11px" }}>Account Number</div>
+                      <div style={{ fontWeight: "700", fontFamily: "monospace", color: "#047A36", marginTop: "1px" }}>
+                        {selectedPartner.bankAccountNumber || selectedPartner.bankAccountMasked || selectedPartner.payoutVpa}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ color: "var(--admin-muted)", fontSize: "11px" }}>IFSC Code</div>
+                      <div style={{ fontWeight: "700", fontFamily: "monospace", color: "var(--admin-ink)", marginTop: "1px" }}>
+                        {selectedPartner.ifscCode || "—"}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ marginTop: "4px", fontSize: "13px", color: "var(--admin-muted-soft)" }}>
+                    Not configured
+                  </div>
+                )}
               </div>
 
               {/* Address */}
