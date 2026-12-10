@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { adminFetch } from "@/lib/adminApi";
+import { adminSupabase } from "@/lib/supabaseAdminClient";
 import {
   Tag,
   Plus,
@@ -18,6 +19,7 @@ import {
   Percent,
   IndianRupee,
   Image as ImageIcon,
+  Upload,
   X,
 } from "lucide-react";
 
@@ -76,6 +78,7 @@ export default function AdminDusmintCouponsPage() {
   const [formMaxRedemptions, setFormMaxRedemptions] = useState("");
   const [formExpiresAt, setFormExpiresAt] = useState("");
   const [formIsActive, setFormIsActive] = useState(true);
+  const [uploadingIcon, setUploadingIcon] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -153,6 +156,29 @@ export default function AdminDusmintCouponsPage() {
   const handleRemovePoint = (index: number) => {
     if (formTermsPoints.length <= 1) return;
     setFormTermsPoints((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError("");
+    setUploadingIcon(true);
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const filePath = `coupon-icons/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: uploadErr } = await adminSupabase.storage
+        .from("documents")
+        .upload(filePath, file, { upsert: true, contentType: file.type });
+
+      if (uploadErr) throw uploadErr;
+
+      const { data: pub } = adminSupabase.storage.from("documents").getPublicUrl(filePath);
+      setFormIconUrl(pub.publicUrl);
+    } catch (err: any) {
+      setFormError(err.message || "Failed to upload icon to Supabase.");
+    } finally {
+      setUploadingIcon(false);
+    }
   };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
@@ -786,13 +812,13 @@ export default function AdminDusmintCouponsPage() {
               {formCouponType === "featured" && (
                 <div>
                   <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-                    Coupon Icon URL (Optional)
+                    Coupon Icon (Upload to Supabase)
                   </label>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <div
                       style={{
-                        width: 40,
-                        height: 40,
+                        width: 44,
+                        height: 44,
                         borderRadius: 10,
                         border: "1px solid #E2E8F0",
                         backgroundColor: "#F8FAFC",
@@ -813,19 +839,58 @@ export default function AdminDusmintCouponsPage() {
                         <ImageIcon size={18} color="#94A3B8" />
                       )}
                     </div>
-                    <input
-                      type="url"
-                      value={formIconUrl}
-                      onChange={(e) => setFormIconUrl(e.target.value)}
-                      placeholder="https://... (brand or offer icon)"
+                    <label
                       style={{
                         flex: 1,
-                        padding: "9px 12px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        padding: "10px 14px",
                         borderRadius: 10,
-                        border: "1px solid #CBD5E1",
-                        fontSize: 13.5,
+                        border: "1px dashed #CBD5E1",
+                        backgroundColor: "#F8FAFC",
+                        color: "#334155",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: uploadingIcon ? "wait" : "pointer",
                       }}
-                    />
+                    >
+                      {uploadingIcon ? (
+                        <>
+                          <Loader2 size={15} className="admin-spin" /> Uploading...
+                        </>
+                      ) : (
+                        <>
+                          <Upload size={15} color="#4338CA" />
+                          {formIconUrl ? "Change Icon" : "Upload Icon Image"}
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleIconUpload}
+                        disabled={uploadingIcon}
+                        style={{ display: "none" }}
+                      />
+                    </label>
+                    {formIconUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setFormIconUrl("")}
+                        title="Remove icon"
+                        style={{
+                          padding: 8,
+                          borderRadius: 8,
+                          border: "1px solid #E2E8F0",
+                          backgroundColor: "#FFFFFF",
+                          color: "#64748B",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
