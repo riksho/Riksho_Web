@@ -866,7 +866,7 @@ export default function PromoterDashboard() {
               </div>
 
               <p style={{ textAlign: "center", fontSize: 12.5, color: "#64748B" }}>
-                Point camera at the QR code in the driver&apos;s Riksho Buddy app or shop&apos;s DusMint Partner app.
+                Point camera at the QR code in the driver&apos;s Ridus app or shop&apos;s DusMint Partner app.
               </p>
 
               <div style={{ borderTop: "1px solid var(--admin-border)", paddingTop: 14 }}>
@@ -1001,7 +1001,7 @@ export default function PromoterDashboard() {
             >
               <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2, color: "#DC2626" }} />
               <span>
-                Your promoter mobile number cannot match the scanned driver&apos;s Riksho Buddy mobile number. Please scan another driver partner&apos;s QR code.
+                Your promoter mobile number cannot match the scanned driver&apos;s Ridus / shop&apos;s DusMint Partner mobile number. Please scan another partner&apos;s QR code.
               </span>
             </div>
 
