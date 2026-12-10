@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { adminFetch } from "@/lib/adminApi";
-import { adminSupabase } from "@/lib/supabaseAdminClient";
 import {
   Tag,
   Plus,
@@ -164,16 +163,26 @@ export default function AdminDusmintCouponsPage() {
     setFormError("");
     setUploadingIcon(true);
     try {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-      const filePath = `coupon-icons/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error: uploadErr } = await adminSupabase.storage
-        .from("documents")
-        .upload(filePath, file, { upsert: true, contentType: file.type });
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          resolve(res.includes(",") ? res.split(",")[1] : res);
+        };
+        reader.onerror = () => reject(new Error("Failed to read file"));
+        reader.readAsDataURL(file);
+      });
 
-      if (uploadErr) throw uploadErr;
-
-      const { data: pub } = adminSupabase.storage.from("documents").getPublicUrl(filePath);
-      setFormIconUrl(pub.publicUrl);
+      const res = await adminFetch("/admin/dusmint/coupons/upload-icon", {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || "image/png",
+          base64,
+        }),
+      });
+      if (!res?.url) throw new Error("Upload succeeded but no URL returned");
+      setFormIconUrl(res.url);
     } catch (err: any) {
       setFormError(err.message || "Failed to upload icon to Supabase.");
     } finally {
