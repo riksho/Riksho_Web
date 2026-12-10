@@ -49,11 +49,12 @@ export default function AdminPromotersPage() {
   const [editingAgencyId, setEditingAgencyId] = useState<string | null>(null);
   const [editingAgencyName, setEditingAgencyName] = useState("");
 
-  // Expandable row & pagination states
-  const [expandedPromoterId, setExpandedPromoterId] = useState<string | null>(null);
+  // Modal & pagination states
+  const [detailModalPromoterId, setDetailModalPromoterId] = useState<string | null>(null);
+  const [modalPartnerTab, setModalPartnerTab] = useState<"drivers" | "shops">("drivers");
+  const [modalPage, setModalPage] = useState(0);
   const [promoterPage, setPromoterPage] = useState(0);
   const PROMOTERS_PER_PAGE = 10;
-  const [recruitPages, setRecruitPages] = useState<Record<string, number>>({});
   const RECRUITS_PER_PAGE = 5;
 
   // Modal State for Rejecting Promoter
@@ -456,18 +457,13 @@ export default function AdminPromotersPage() {
                   promoters
                     .slice(promoterPage * PROMOTERS_PER_PAGE, (promoterPage + 1) * PROMOTERS_PER_PAGE)
                     .map((p) => {
-                      const isExpanded = expandedPromoterId === p.id;
                       const recruitsList = p.recruits_list || [];
-                      const totalRecruitsCount = recruitsList.length || p.total_recruits || 0;
-                      const curSubPage = recruitPages[p.id] || 0;
-                      const totalSubPages = Math.ceil(recruitsList.length / RECRUITS_PER_PAGE) || 1;
-                      const paginatedRecruits = recruitsList.slice(
-                        curSubPage * RECRUITS_PER_PAGE,
-                        (curSubPage + 1) * RECRUITS_PER_PAGE
-                      );
+                      const shopRecruitsList = p.shop_recruits_list || [];
+                      const driverCount = recruitsList.length || p.total_recruits || 0;
+                      const shopCount = shopRecruitsList.length || p.total_shop_recruits || 0;
 
                       return (
-                        <tr key={p.id} style={{ borderBottom: isExpanded ? "none" : "1px solid var(--admin-border, #E5E7EB)" }}>
+                        <tr key={p.id} style={{ borderBottom: "1px solid var(--admin-border, #E5E7EB)" }}>
                           <td>
                             <div style={{ fontWeight: 600, color: "#111827" }}>{p.name || "Unnamed"}</div>
                             <div style={{ fontSize: 12, color: "#6b7280", fontFamily: "monospace" }}>{p.phone}</div>
@@ -512,7 +508,12 @@ export default function AdminPromotersPage() {
                               </span>
                             )}
                           </td>
-                          <td style={{ fontWeight: 600 }}>{totalRecruitsCount}</td>
+                          <td style={{ fontWeight: 600 }}>
+                            <span>{driverCount + shopCount}</span>
+                            <div style={{ fontSize: 11.5, fontWeight: 500, color: "#64748B" }}>
+                              {driverCount} Drivers &bull; {shopCount} Shops
+                            </div>
+                          </td>
                           <td style={{ fontSize: 12, color: "#6b7280" }}>{new Date(p.created_at).toLocaleDateString()}</td>
                           <td style={{ textAlign: "right" }}>
                             <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
@@ -571,27 +572,30 @@ export default function AdminPromotersPage() {
                                 </button>
                               )}
 
-                              {/* View More / Recruits Sheet Toggle Button */}
+                              {/* View More Recruits Modal Trigger */}
                               <button
-                                onClick={() => setExpandedPromoterId(isExpanded ? null : p.id)}
+                                onClick={() => {
+                                  setDetailModalPromoterId(p.id);
+                                  setModalPartnerTab("drivers");
+                                  setModalPage(0);
+                                }}
                                 style={{
                                   padding: "5px 11px",
                                   borderRadius: 7,
                                   fontSize: 12,
                                   fontWeight: 600,
-                                  border: isExpanded ? "1px solid #4f46e5" : "1px solid #d1d5db",
-                                  backgroundColor: isExpanded ? "#EEF2FF" : "#ffffff",
-                                  color: isExpanded ? "#4338CA" : "#374151",
+                                  border: "1px solid #d1d5db",
+                                  backgroundColor: "#ffffff",
+                                  color: "#374151",
                                   cursor: "pointer",
                                   display: "inline-flex",
                                   alignItems: "center",
-                                  gap: 4,
+                                  gap: 5,
                                   transition: "all 0.15s ease",
                                 }}
                               >
                                 <Eye size={13} />
-                                {isExpanded ? "Collapse" : "View More"}
-                                {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                View More
                               </button>
                             </div>
                           </td>
@@ -603,232 +607,262 @@ export default function AdminPromotersPage() {
             </table>
           </div>
 
-          {/* Expanded Sub-sheet for Selected Promoter */}
-          {expandedPromoterId && (() => {
-            const currentPromoter = promoters.find((p) => p.id === expandedPromoterId);
+          {/* Modal Dialog for Selected Promoter: Ridus (Drivers) & DusMint Partner (Shops) */}
+          {detailModalPromoterId && (() => {
+            const currentPromoter = promoters.find((p) => p.id === detailModalPromoterId);
             if (!currentPromoter) return null;
-            const recruitsList = currentPromoter.recruits_list || [];
-            const curSubPage = recruitPages[currentPromoter.id] || 0;
-            const totalSubPages = Math.ceil(recruitsList.length / RECRUITS_PER_PAGE) || 1;
-            const paginatedRecruits = recruitsList.slice(
-              curSubPage * RECRUITS_PER_PAGE,
-              (curSubPage + 1) * RECRUITS_PER_PAGE
+            const driversList = currentPromoter.recruits_list || [];
+            const shopsList = currentPromoter.shop_recruits_list || [];
+            const activeList = modalPartnerTab === "drivers" ? driversList : shopsList;
+            const totalSubPages = Math.ceil(activeList.length / RECRUITS_PER_PAGE) || 1;
+            const safePage = Math.min(modalPage, totalSubPages - 1);
+            const paginatedItems = activeList.slice(
+              safePage * RECRUITS_PER_PAGE,
+              (safePage + 1) * RECRUITS_PER_PAGE
             );
 
             return (
               <div
                 style={{
-                  margin: "12px 16px 20px",
-                  padding: "16px 20px",
-                  backgroundColor: "#F8FAFC",
-                  borderRadius: "12px",
-                  border: "1.5px solid #E2E8F0",
-                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+                  position: "fixed",
+                  inset: 0,
+                  backgroundColor: "rgba(15, 23, 42, 0.55)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  zIndex: 9999,
+                  padding: 16,
                 }}
               >
-                {/* Sub-sheet Header */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
-                        Recruited Drivers for {currentPromoter.name || "Promoter"}
-                      </span>
-                      <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: 10,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          backgroundColor: "#E2E8F0",
-                          color: "#334155",
-                        }}
-                      >
-                        Total Drivers: {recruitsList.length}
+                <div
+                  style={{
+                    backgroundColor: "#FFFFFF",
+                    borderRadius: 18,
+                    width: "100%",
+                    maxWidth: 780,
+                    maxHeight: "90vh",
+                    display: "flex",
+                    flexDirection: "column",
+                    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.22)",
+                    overflow: "hidden",
+                  }}
+                >
+                  {/* Modal Header */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 22px", borderBottom: "1px solid #E2E8F0" }}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <h3 style={{ fontSize: 17, fontWeight: 700, color: "#0F172A", margin: 0 }}>
+                          Referrals for {currentPromoter.name || "Promoter"}
+                        </h3>
+                        <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, backgroundColor: "#EEF2FF", color: "#4338CA" }}>
+                          {driversList.length} Ridus &bull; {shopsList.length} DusMint
+                        </span>
+                      </div>
+                      <span style={{ fontSize: 12.5, color: "#64748B" }}>
+                        Registered phone: {currentPromoter.phone}
+                        {currentPromoter.agency_name ? ` • Agency: ${currentPromoter.agency_name}` : ""}
                       </span>
                     </div>
-                    <span style={{ fontSize: 12, color: "#64748B" }}>
-                      Registered phone: {currentPromoter.phone}
-                      {currentPromoter.agency_name ? ` • Agency: ${currentPromoter.agency_name}` : ""}
-                    </span>
+
+                    <button
+                      onClick={() => setDetailModalPromoterId(null)}
+                      style={{
+                        padding: 6,
+                        borderRadius: 8,
+                        border: "1px solid #E2E8F0",
+                        backgroundColor: "#F8FAFC",
+                        color: "#475569",
+                        cursor: "pointer",
+                      }}
+                      aria-label="Close modal"
+                    >
+                      <X size={18} />
+                    </button>
                   </div>
 
-                  <button
-                    onClick={() => setExpandedPromoterId(null)}
-                    style={{
-                      padding: "4px 10px",
-                      borderRadius: 6,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      backgroundColor: "#FFFFFF",
-                      border: "1px solid #CBD5E1",
-                      color: "#475569",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                  >
-                    <X size={13} /> Close
-                  </button>
-                </div>
-
-                {/* Sub-sheet Table */}
-                {recruitsList.length === 0 ? (
-                  <div style={{ padding: "24px 0", textAlign: "center", color: "#64748B", fontSize: 13 }}>
-                    No drivers have been registered under this promoter yet.
+                  {/* Two Tabs: Ridus & DusMint Partner */}
+                  <div style={{ display: "flex", gap: 20, padding: "0 22px", borderBottom: "1px solid #E2E8F0", backgroundColor: "#F8FAFC" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalPartnerTab("drivers");
+                        setModalPage(0);
+                      }}
+                      style={{
+                        padding: "12px 4px",
+                        border: "none",
+                        borderBottom: modalPartnerTab === "drivers" ? "2px solid #4338CA" : "2px solid transparent",
+                        background: "none",
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        color: modalPartnerTab === "drivers" ? "#4338CA" : "#64748B",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Ridus (Drivers: {driversList.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalPartnerTab("shops");
+                        setModalPage(0);
+                      }}
+                      style={{
+                        padding: "12px 4px",
+                        border: "none",
+                        borderBottom: modalPartnerTab === "shops" ? "2px solid #047A36" : "2px solid transparent",
+                        background: "none",
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        color: modalPartnerTab === "shops" ? "#047A36" : "#64748B",
+                        cursor: "pointer",
+                      }}
+                    >
+                      DusMint Partner (Shops: {shopsList.length})
+                    </button>
                   </div>
-                ) : (
-                  <div style={{ overflowX: "auto", backgroundColor: "#FFFFFF", borderRadius: 8, border: "1px solid #E2E8F0" }}>
-                    <table style={{ width: "100%", textAlign: "left", borderCollapse: "collapse", fontSize: 13 }}>
-                      <thead>
-                        <tr style={{ backgroundColor: "#F1F5F9", borderBottom: "1px solid #E2E8F0" }}>
-                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>DRIVER NAME</th>
-                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>DRIVER PHONE</th>
-                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>RECRUITED DATE</th>
-                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>TAG</th>
-                          <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>REWARD</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {paginatedRecruits.map((r: any) => {
-                          const isLate = r.is_late || r.driver_name?.includes("[LATE]") || r.driver_name?.includes("[TEST]");
-                          const displayName = r.clean_driver_name || (r.driver_name || "").replace(/\[LATE\]/gi, "").replace(/\[TEST\]/gi, "").trim() || "Driver Partner";
-                          const formattedDate = r.created_at
-                            ? new Date(r.created_at).toLocaleString([], {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "—";
 
-                          return (
-                            <tr key={r.id || r.driver_id} style={{ borderBottom: "1px solid #F1F5F9" }}>
-                              <td style={{ padding: "10px 14px", fontWeight: 600, color: "#0F172A" }}>
-                                {displayName}
-                              </td>
-                              <td style={{ padding: "10px 14px", fontFamily: "monospace", color: "#334155" }}>
-                                {r.driver_phone}
-                              </td>
-                              <td style={{ padding: "10px 14px", color: "#64748B", fontSize: 12 }}>
-                                {formattedDate}
-                              </td>
-                              <td style={{ padding: "10px 14px" }}>
-                                {isLate ? (
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 4,
-                                      padding: "3px 8px",
-                                      borderRadius: 6,
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      backgroundColor: "#FEF2F2",
-                                      color: "#DC2626",
-                                      border: "1px solid #FECACA",
-                                    }}
-                                  >
-                                    LATE
-                                  </span>
-                                ) : (
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 4,
-                                      padding: "3px 8px",
-                                      borderRadius: 6,
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      backgroundColor: "#F0FDF4",
-                                      color: "#16A34A",
-                                      border: "1px solid #BBF7D0",
-                                    }}
-                                  >
-                                    ON-TIME
-                                  </span>
-                                )}
-                              </td>
-                              <td style={{ padding: "10px 14px", fontWeight: 600, color: "#059669" }}>
-                                20 Coins (₹20.00)
-                              </td>
+                  {/* Modal Body Table */}
+                  <div style={{ padding: "18px 22px", overflowY: "auto" }}>
+                    {activeList.length === 0 ? (
+                      <div style={{ padding: "36px 0", textAlign: "center", color: "#64748B", fontSize: 13.5 }}>
+                        {modalPartnerTab === "drivers"
+                          ? "No Ridus drivers have been registered under this promoter yet."
+                          : "No DusMint Partner shops have been registered under this promoter yet."}
+                      </div>
+                    ) : (
+                      <div style={{ overflowX: "auto", backgroundColor: "#FFFFFF", borderRadius: 10, border: "1px solid #E2E8F0" }}>
+                        <table style={{ width: "100%", textAlign: "left", borderCollapse: "collapse", fontSize: 13 }}>
+                          <thead>
+                            <tr style={{ backgroundColor: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
+                              <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>
+                                {modalPartnerTab === "drivers" ? "DRIVER NAME" : "SHOP NAME"}
+                              </th>
+                              <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>
+                                PHONE NUMBER
+                              </th>
+                              <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>
+                                REGISTERED DATE
+                              </th>
+                              <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>
+                                TAG
+                              </th>
+                              <th style={{ padding: "10px 14px", fontWeight: 700, color: "#475569", fontSize: 12 }}>
+                                REWARD
+                              </th>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                          </thead>
+                          <tbody>
+                            {paginatedItems.map((r: any) => {
+                              const rawName = modalPartnerTab === "drivers" ? r.driver_name : r.shop_name;
+                              const isLate = r.is_late || rawName?.includes("[LATE]") || rawName?.includes("[TEST]");
+                              const displayName =
+                                (modalPartnerTab === "drivers" ? r.clean_driver_name : r.clean_shop_name) ||
+                                (rawName || "").replace(/\[LATE\]/gi, "").replace(/\[TEST\]/gi, "").trim() ||
+                                (modalPartnerTab === "drivers" ? "Driver Partner" : "DusMint Shop");
+                              const displayPhone = modalPartnerTab === "drivers" ? r.driver_phone : r.owner_phone;
+                              const formattedDate = r.created_at
+                                ? new Date(r.created_at).toLocaleString([], {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })
+                                : "—";
 
-                    {/* Pagination of 5 for Recruits */}
-                    {totalSubPages > 1 && (
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          padding: "10px 14px",
-                          borderTop: "1px solid #E2E8F0",
-                          backgroundColor: "#F8FAFC",
-                          fontSize: 12,
-                          color: "#64748B",
-                        }}
-                      >
-                        <span>
-                          Showing {curSubPage * RECRUITS_PER_PAGE + 1}–
-                          {Math.min((curSubPage + 1) * RECRUITS_PER_PAGE, recruitsList.length)} of {recruitsList.length} drivers
-                        </span>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button
-                            onClick={() =>
-                              setRecruitPages((prev) => ({
-                                ...prev,
-                                [currentPromoter.id]: Math.max(0, curSubPage - 1),
-                              }))
-                            }
-                            disabled={curSubPage === 0}
+                              return (
+                                <tr key={r.id || r.driver_id || r.vendor_id} style={{ borderBottom: "1px solid #F1F5F9" }}>
+                                  <td style={{ padding: "10px 14px", fontWeight: 600, color: "#0F172A" }}>
+                                    {displayName}
+                                  </td>
+                                  <td style={{ padding: "10px 14px", fontFamily: "monospace", color: "#334155" }}>
+                                    {displayPhone || "—"}
+                                  </td>
+                                  <td style={{ padding: "10px 14px", color: "#64748B", fontSize: 12 }}>
+                                    {formattedDate}
+                                  </td>
+                                  <td style={{ padding: "10px 14px" }}>
+                                    {isLate ? (
+                                      <span style={{ display: "inline-flex", padding: "3px 8px", borderRadius: 6, fontSize: 11, fontWeight: 700, backgroundColor: "#FEF2F2", color: "#DC2626", border: "1px solid #FECACA" }}>
+                                        LATE
+                                      </span>
+                                    ) : (
+                                      <span style={{ display: "inline-flex", padding: "3px 8px", borderRadius: 6, fontSize: 11, fontWeight: 700, backgroundColor: "#F0FDF4", color: "#16A34A", border: "1px solid #BBF7D0" }}>
+                                        ON-TIME
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: "10px 14px", fontWeight: 600, color: "#059669" }}>
+                                    20 Coins (₹20.00)
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+
+                        {/* Pagination of 5 inside Modal */}
+                        {totalSubPages > 1 && (
+                          <div
                             style={{
-                              padding: "4px 8px",
-                              borderRadius: 4,
-                              border: "1px solid #CBD5E1",
-                              backgroundColor: "#FFFFFF",
-                              cursor: curSubPage === 0 ? "not-allowed" : "pointer",
-                              opacity: curSubPage === 0 ? 0.5 : 1,
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              padding: "10px 14px",
+                              borderTop: "1px solid #E2E8F0",
+                              backgroundColor: "#F8FAFC",
                               fontSize: 12,
-                              fontWeight: 600,
+                              color: "#64748B",
                             }}
                           >
-                            Prev
-                          </button>
-                          <span style={{ padding: "4px 8px", fontWeight: 700 }}>
-                            {curSubPage + 1} / {totalSubPages}
-                          </span>
-                          <button
-                            onClick={() =>
-                              setRecruitPages((prev) => ({
-                                ...prev,
-                                [currentPromoter.id]: Math.min(totalSubPages - 1, curSubPage + 1),
-                              }))
-                            }
-                            disabled={curSubPage >= totalSubPages - 1}
-                            style={{
-                              padding: "4px 8px",
-                              borderRadius: 4,
-                              border: "1px solid #CBD5E1",
-                              backgroundColor: "#FFFFFF",
-                              cursor: curSubPage >= totalSubPages - 1 ? "not-allowed" : "pointer",
-                              opacity: curSubPage >= totalSubPages - 1 ? 0.5 : 1,
-                              fontSize: 12,
-                              fontWeight: 600,
-                            }}
-                          >
-                            Next
-                          </button>
-                        </div>
+                            <span>
+                              Showing {safePage * RECRUITS_PER_PAGE + 1}–
+                              {Math.min((safePage + 1) * RECRUITS_PER_PAGE, activeList.length)} of {activeList.length}
+                            </span>
+                            <div style={{ display: "flex", gap: 6 }}>
+                              <button
+                                onClick={() => setModalPage(Math.max(0, safePage - 1))}
+                                disabled={safePage === 0}
+                                style={{
+                                  padding: "4px 10px",
+                                  borderRadius: 6,
+                                  border: "1px solid #CBD5E1",
+                                  backgroundColor: "#FFFFFF",
+                                  cursor: safePage === 0 ? "not-allowed" : "pointer",
+                                  opacity: safePage === 0 ? 0.5 : 1,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Prev
+                              </button>
+                              <span style={{ padding: "4px 8px", fontWeight: 700, color: "#0F172A" }}>
+                                {safePage + 1} / {totalSubPages}
+                              </span>
+                              <button
+                                onClick={() => setModalPage(Math.min(totalSubPages - 1, safePage + 1))}
+                                disabled={safePage >= totalSubPages - 1}
+                                style={{
+                                  padding: "4px 10px",
+                                  borderRadius: 6,
+                                  border: "1px solid #CBD5E1",
+                                  backgroundColor: "#FFFFFF",
+                                  cursor: safePage >= totalSubPages - 1 ? "not-allowed" : "pointer",
+                                  opacity: safePage >= totalSubPages - 1 ? 0.5 : 1,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
+                </div>
               </div>
             );
           })()}

@@ -28,7 +28,9 @@ export default function PromoterDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
+  const [activeListTab, setActiveListTab] = useState<"drivers" | "shops">("drivers");
   const [recruitsPage, setRecruitsPage] = useState(0);
+  const [shopsPage, setShopsPage] = useState(0);
   const RECRUITS_PER_PAGE = 5;
   const [approvalStatus, setApprovalStatus] = useState<"unregistered" | "approved" | "rejected">("unregistered");
   const [promoterProfile, setPromoterProfile] = useState<any>(null);
@@ -164,29 +166,20 @@ export default function PromoterDashboard() {
     setScannerOpen(false);
 
     let rawText = decodedText.trim();
-    let driverId = rawText;
+    let payloadToSend = rawText;
 
     try {
       if (rawText.startsWith("{") || rawText.startsWith("[")) {
         const parsed = JSON.parse(rawText);
-        driverId = parsed.driver_id || parsed.id || parsed.userId || rawText;
+        if (parsed.vendor_id) {
+          payloadToSend = `dusmint-shop:${parsed.vendor_id}`;
+        } else if (parsed.driver_id || parsed.id || parsed.userId) {
+          payloadToSend = parsed.driver_id || parsed.id || parsed.userId;
+        }
       }
     } catch (e) {}
 
-    // Check for UUID pattern inside the QR string
-    const uuidMatch = driverId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-    if (uuidMatch) {
-      driverId = uuidMatch[0];
-    } else {
-      driverId = driverId
-        .replace(/^riksho-driver:test:/i, "")
-        .replace(/^riksho-driver:/i, "")
-        .replace(/^test:/i, "")
-        .replace(/^\[TEST\]/i, "")
-        .trim();
-    }
-
-    handleLinkDriver(driverId);
+    handleLinkDriver(payloadToSend);
   };
 
   const handleLinkDriver = async (driverId: string) => {
@@ -207,13 +200,25 @@ export default function PromoterDashboard() {
       }
       setScannerOpen(false);
 
+      const isShop = res.partner_type === "shop";
+      if (isShop) {
+        setActiveListTab("shops");
+      } else {
+        setActiveListTab("drivers");
+      }
+
       // Open Success Dialog Box
       setScanSuccessModal({
-        driver_name: res.referral?.driver_name || "Riksho Partner",
-        driver_phone: res.referral?.driver_phone || "Registered Driver",
-        reward_amount: res.referral?.reward_amount || 2000,
+        partner_type: isShop ? "shop" : "driver",
+        driver_name: isShop
+          ? (res.shop_referral?.shop_name || "DusMint Shop")
+          : (res.referral?.driver_name || "Riksho Partner"),
+        driver_phone: isShop
+          ? (res.shop_referral?.owner_phone || "Registered Shop")
+          : (res.referral?.driver_phone || "Registered Driver"),
+        reward_amount: (isShop ? res.shop_referral?.reward_amount : res.referral?.reward_amount) || 2000,
         coins: 20,
-        message: res.message || "Driver successfully verified and added to your recruits!",
+        message: res.message || (isShop ? "Shop successfully registered!" : "Driver successfully verified and added to your recruits!"),
       });
 
       await evaluateStatus();
@@ -318,8 +323,14 @@ export default function PromoterDashboard() {
   }
 
   const promoter = data?.promoter || promoterProfile || {};
-  const stats = data?.stats || { total_recruits: 0 };
+  const stats = data?.stats || { total_recruits: 0, total_shop_recruits: 0 };
   const referrals = data?.referrals || [];
+  const shopReferrals = data?.shop_referrals || [];
+  const driverCount = referrals.length;
+  const shopCount = shopReferrals.length;
+  const activeRows = activeListTab === "drivers" ? referrals : shopReferrals;
+  const activePage = activeListTab === "drivers" ? recruitsPage : shopsPage;
+  const setActivePage = activeListTab === "drivers" ? setRecruitsPage : setShopsPage;
 
   return (
     <div className="admin-layout">
@@ -412,7 +423,7 @@ export default function PromoterDashboard() {
             <div>
               <h1 className="admin-page-title">Promoter Dashboard</h1>
               <p className="admin-page-subtitle">
-                Recruit drivers on the field and verify onboarding QR codes directly from your phone.
+                Recruit drivers &amp; DusMint shops on the field and verify onboarding QR codes directly from your phone.
               </p>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
                 {promoter.agency_name ? (
@@ -459,7 +470,7 @@ export default function PromoterDashboard() {
                   justifyContent: "center",
                 }}
               >
-                <QrCode size={19} /> Scan Driver QR
+                <QrCode size={19} /> Scan Driver / Shop QR
               </button>
             </div>
           </div>
@@ -475,14 +486,14 @@ export default function PromoterDashboard() {
           >
             <div className="admin-stat-card">
               <div className="admin-stat-head">
-                <span className="admin-stat-title">Drivers Referred Successfully</span>
+                <span className="admin-stat-title">Total Verified Referrals</span>
                 <span className="admin-stat-icon cyan">
                   <Users size={18} />
                 </span>
               </div>
-              <div className="admin-stat-value">{stats.total_recruits}</div>
+              <div className="admin-stat-value">{driverCount + shopCount}</div>
               <div style={{ fontSize: "12px", color: "var(--admin-muted)", marginTop: "4px" }}>
-                Total verified driver referrals
+                {driverCount} Drivers &bull; {shopCount} Shops registered
               </div>
             </div>
 
@@ -512,20 +523,41 @@ export default function PromoterDashboard() {
             </div>
           </div>
 
-          {/* Section Header */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--admin-border)", marginBottom: "20px" }}>
+          {/* Section Header with Drivers Registered & Shops Registered Tabs */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--admin-border)", marginBottom: "20px", gap: "12px", flexWrap: "wrap" }}>
             <div style={{ display: "flex", gap: "20px" }}>
-              <div
+              <button
+                type="button"
+                onClick={() => setActiveListTab("drivers")}
                 style={{
                   padding: "10px 4px",
-                  borderBottom: "2px solid #4338CA",
+                  border: "none",
+                  borderBottom: activeListTab === "drivers" ? "2px solid #4338CA" : "2px solid transparent",
+                  background: "none",
                   fontWeight: 700,
                   fontSize: 14,
-                  color: "#4338CA",
+                  color: activeListTab === "drivers" ? "#4338CA" : "#64748B",
+                  cursor: "pointer",
                 }}
               >
-                Drivers Referred Successfully ({referrals.length})
-              </div>
+                Drivers Registered ({driverCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveListTab("shops")}
+                style={{
+                  padding: "10px 4px",
+                  border: "none",
+                  borderBottom: activeListTab === "shops" ? "2px solid #047A36" : "2px solid transparent",
+                  background: "none",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  color: activeListTab === "shops" ? "#047A36" : "#64748B",
+                  cursor: "pointer",
+                }}
+              >
+                Shops Registered ({shopCount})
+              </button>
             </div>
 
             <button
@@ -545,14 +577,18 @@ export default function PromoterDashboard() {
             </button>
           </div>
 
-          {/* Recruited Drivers Table */}
+          {/* Recruited Drivers / Shops Table */}
           <div className="admin-table-container">
-            {referrals.length === 0 ? (
+            {activeRows.length === 0 ? (
               <div style={{ textAlign: "center", padding: "48px 16px" }}>
                 <Users size={36} color="#94a3b8" style={{ margin: "0 auto 12px auto" }} />
-                <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 4 }}>No Drivers Referred Yet</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 4 }}>
+                  {activeListTab === "drivers" ? "No Drivers Registered Yet" : "No Shops Registered Yet"}
+                </h3>
                 <p style={{ fontSize: 13, color: "#64748b", maxWidth: 360, margin: "0 auto 16px auto" }}>
-                  Scan the QR code on a newly onboarded driver&apos;s phone to verify your referral immediately.
+                  {activeListTab === "drivers"
+                    ? "Scan the QR code on a newly onboarded driver's phone to verify your referral immediately."
+                    : "Scan the QR code in a partner's DusMint Partner app to register the shop under you."}
                 </p>
                 <button
                   onClick={() => {
@@ -561,7 +597,7 @@ export default function PromoterDashboard() {
                   }}
                   className="admin-btn admin-btn-primary admin-btn-sm"
                 >
-                  Scan First Driver
+                  {activeListTab === "drivers" ? "Scan First Driver" : "Scan First Shop"}
                 </button>
               </div>
             ) : (
@@ -569,18 +605,21 @@ export default function PromoterDashboard() {
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th>Driver Name</th>
+                      <th>{activeListTab === "drivers" ? "Driver Name" : "Shop Name"}</th>
                       <th>Phone Number</th>
                       <th>Date Verified</th>
                       <th style={{ textAlign: "right" }}>Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {referrals
-                      .slice(recruitsPage * RECRUITS_PER_PAGE, (recruitsPage + 1) * RECRUITS_PER_PAGE)
+                    {activeRows
+                      .slice(activePage * RECRUITS_PER_PAGE, (activePage + 1) * RECRUITS_PER_PAGE)
                       .map((r: any) => {
-                      const isLate = r.driver_name?.includes("[TEST]") || r.driver_name?.includes("[LATE]") || r.is_test;
-                      const cleanName = r.driver_name?.replace(/\[(TEST|LATE)\]/gi, "").trim() || "Riksho Partner";
+                      const rawName = activeListTab === "drivers" ? r.driver_name : r.shop_name;
+                      const rawPhone = activeListTab === "drivers" ? r.driver_phone : r.owner_phone;
+                      const fallbackLabel = activeListTab === "drivers" ? "Riksho Partner" : "DusMint Shop";
+                      const isLate = rawName?.includes("[TEST]") || rawName?.includes("[LATE]") || r.is_test;
+                      const cleanName = rawName?.replace(/\[(TEST|LATE)\]/gi, "").trim() || fallbackLabel;
                       return (
                         <tr key={r.id}>
                           <td style={{ fontWeight: 600, color: "#0F172A" }}>
@@ -594,7 +633,7 @@ export default function PromoterDashboard() {
                             </div>
                           </td>
                           <td style={{ fontFamily: "monospace", color: "#64748b" }}>
-                            {r.driver_phone || "—"}
+                            {rawPhone || "—"}
                           </td>
                           <td style={{ color: "#64748b" }}>
                             {new Date(r.created_at).toLocaleDateString()} {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -611,7 +650,7 @@ export default function PromoterDashboard() {
                 </table>
               </div>
             )}
-            {referrals.length > RECRUITS_PER_PAGE && (
+            {activeRows.length > RECRUITS_PER_PAGE && (
               <div
                 style={{
                   display: "flex",
@@ -626,14 +665,14 @@ export default function PromoterDashboard() {
                 }}
               >
                 <span>
-                  Showing {recruitsPage * RECRUITS_PER_PAGE + 1}–
-                  {Math.min((recruitsPage + 1) * RECRUITS_PER_PAGE, referrals.length)} of {referrals.length}
+                  Showing {activePage * RECRUITS_PER_PAGE + 1}–
+                  {Math.min((activePage + 1) * RECRUITS_PER_PAGE, activeRows.length)} of {activeRows.length}
                 </span>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <button
                     type="button"
-                    onClick={() => setRecruitsPage((p) => Math.max(0, p - 1))}
-                    disabled={recruitsPage === 0}
+                    onClick={() => setActivePage((p) => Math.max(0, p - 1))}
+                    disabled={activePage === 0}
                     style={{
                       padding: "5px 11px",
                       borderRadius: "8px",
@@ -641,23 +680,23 @@ export default function PromoterDashboard() {
                       backgroundColor: "#FFFFFF",
                       fontSize: "12px",
                       fontWeight: 600,
-                      cursor: recruitsPage === 0 ? "not-allowed" : "pointer",
-                      opacity: recruitsPage === 0 ? 0.5 : 1,
+                      cursor: activePage === 0 ? "not-allowed" : "pointer",
+                      opacity: activePage === 0 ? 0.5 : 1,
                     }}
                   >
                     Prev
                   </button>
                   <span style={{ fontWeight: 700, color: "#0F172A" }}>
-                    {recruitsPage + 1} / {Math.ceil(referrals.length / RECRUITS_PER_PAGE)}
+                    {activePage + 1} / {Math.ceil(activeRows.length / RECRUITS_PER_PAGE)}
                   </span>
                   <button
                     type="button"
                     onClick={() =>
-                      setRecruitsPage((p) =>
-                        Math.min(Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1, p + 1)
+                      setActivePage((p) =>
+                        Math.min(Math.ceil(activeRows.length / RECRUITS_PER_PAGE) - 1, p + 1)
                       )
                     }
-                    disabled={recruitsPage >= Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1}
+                    disabled={activePage >= Math.ceil(activeRows.length / RECRUITS_PER_PAGE) - 1}
                     style={{
                       padding: "5px 11px",
                       borderRadius: "8px",
@@ -666,11 +705,11 @@ export default function PromoterDashboard() {
                       fontSize: "12px",
                       fontWeight: 600,
                       cursor:
-                        recruitsPage >= Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1
+                        activePage >= Math.ceil(activeRows.length / RECRUITS_PER_PAGE) - 1
                           ? "not-allowed"
                           : "pointer",
                       opacity:
-                        recruitsPage >= Math.ceil(referrals.length / RECRUITS_PER_PAGE) - 1 ? 0.5 : 1,
+                        activePage >= Math.ceil(activeRows.length / RECRUITS_PER_PAGE) - 1 ? 0.5 : 1,
                     }}
                   >
                     Next
@@ -804,7 +843,7 @@ export default function PromoterDashboard() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <QrCode size={20} color="#4338CA" />
-                <h3 style={{ fontSize: 17, fontWeight: 800, color: "#0F172A" }}>Scan Driver QR Code</h3>
+                <h3 style={{ fontSize: 17, fontWeight: 800, color: "#0F172A" }}>Scan Driver / Shop QR Code</h3>
               </div>
               <button
                 onClick={handleCloseScanner}
@@ -827,11 +866,11 @@ export default function PromoterDashboard() {
               </div>
 
               <p style={{ textAlign: "center", fontSize: 12.5, color: "#64748B" }}>
-                Point camera at the QR code displayed in the driver's Riksho Buddy app.
+                Point camera at the QR code in the driver&apos;s Riksho Buddy app or shop&apos;s DusMint Partner app.
               </p>
 
               <div style={{ borderTop: "1px solid var(--admin-border)", paddingTop: 14 }}>
-                <label className="admin-field-label" style={{ fontSize: 12 }}>Or enter Driver ID manually:</label>
+                <label className="admin-field-label" style={{ fontSize: 12 }}>Or enter Driver / Shop ID manually:</label>
                 <div style={{ display: "flex", gap: 8 }}>
                   <input
                     type="text"
@@ -864,15 +903,19 @@ export default function PromoterDashboard() {
             </div>
 
             <h3 style={{ fontSize: 22, fontWeight: 900, color: "#0F172A", marginBottom: 6, letterSpacing: "-0.02em" }}>
-              Driver Successfully Recruited!
+              {scanSuccessModal.partner_type === "shop" ? "Shop Successfully Registered!" : "Driver Successfully Recruited!"}
             </h3>
             <p style={{ fontSize: 13.5, color: "#64748B", marginBottom: 20 }}>
-              The driver has been verified and added to your recruitment roster.
+              {scanSuccessModal.partner_type === "shop"
+                ? "The DusMint partner shop has been verified and added to your roster."
+                : "The driver has been verified and added to your recruitment roster."}
             </p>
 
             <div style={{ backgroundColor: "#F8FAFC", border: "1.5px solid #E2E8F0", borderRadius: 16, padding: "18px 20px", marginBottom: 24, textAlign: "left" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <span style={{ fontSize: 13, color: "#64748B" }}>Driver Name:</span>
+                <span style={{ fontSize: 13, color: "#64748B" }}>
+                  {scanSuccessModal.partner_type === "shop" ? "Shop Name:" : "Driver Name:"}
+                </span>
                 <strong style={{ fontSize: 14, color: "#0F172A" }}>{scanSuccessModal.driver_name}</strong>
               </div>
               {scanSuccessModal.driver_phone && scanSuccessModal.driver_phone !== "—" && (
