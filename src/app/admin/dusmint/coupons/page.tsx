@@ -17,11 +17,17 @@ import {
   Loader2,
   Percent,
   IndianRupee,
+  Image as ImageIcon,
+  X,
 } from "lucide-react";
 
 interface DusmintCoupon {
   id: string;
   code: string;
+  coupon_type?: "featured" | "simple";
+  icon_url?: string | null;
+  terms_points?: string[];
+  show_in_list?: boolean;
   discount_type: "flat" | "percent";
   discount_value: number;
   max_discount_rupees: number | null;
@@ -58,15 +64,17 @@ export default function AdminDusmintCouponsPage() {
   const [deleting, setDeleting] = useState(false);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [formCouponType, setFormCouponType] = useState<"featured" | "simple">("featured");
+  const [formIconUrl, setFormIconUrl] = useState("");
+  const [formTitle, setFormTitle] = useState("");
   const [formCode, setFormCode] = useState("");
   const [formDiscountType, setFormDiscountType] = useState<"flat" | "percent">("flat");
-  const [formDiscountValue, setFormDiscountValue] = useState("25");
+  const [formDiscountValue, setFormDiscountValue] = useState("50");
   const [formMaxDiscount, setFormMaxDiscount] = useState("");
-  const [formMinOrder, setFormMinOrder] = useState("99");
+  const [formMinOrder, setFormMinOrder] = useState("199");
+  const [formTermsPoints, setFormTermsPoints] = useState<string[]>(["", ""]);
   const [formMaxRedemptions, setFormMaxRedemptions] = useState("");
   const [formExpiresAt, setFormExpiresAt] = useState("");
-  const [formTitle, setFormTitle] = useState("");
-  const [formDescription, setFormDescription] = useState("");
   const [formIsActive, setFormIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -112,15 +120,17 @@ export default function AdminDusmintCouponsPage() {
   };
 
   const resetForm = () => {
+    setFormCouponType("featured");
+    setFormIconUrl("");
+    setFormTitle("");
     setFormCode("");
     setFormDiscountType("flat");
-    setFormDiscountValue("25");
+    setFormDiscountValue("50");
     setFormMaxDiscount("");
-    setFormMinOrder("99");
+    setFormMinOrder("199");
+    setFormTermsPoints(["", ""]);
     setFormMaxRedemptions("");
     setFormExpiresAt("");
-    setFormTitle("");
-    setFormDescription("");
     setFormIsActive(true);
     setFormError("");
   };
@@ -129,6 +139,20 @@ export default function AdminDusmintCouponsPage() {
     navigator.clipboard.writeText(code);
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 1800);
+  };
+
+  const handlePointChange = (index: number, value: string) => {
+    setFormTermsPoints((prev) => prev.map((pt, i) => (i === index ? value : pt)));
+  };
+
+  const handleAddPoint = () => {
+    if (formTermsPoints.length >= 8) return;
+    setFormTermsPoints((prev) => [...prev, ""]);
+  };
+
+  const handleRemovePoint = (index: number) => {
+    if (formTermsPoints.length <= 1) return;
+    setFormTermsPoints((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
@@ -157,26 +181,35 @@ export default function AdminDusmintCouponsPage() {
       return;
     }
 
+    const cleanedPoints =
+      formCouponType === "featured"
+        ? formTermsPoints.map((p) => p.trim()).filter(Boolean).slice(0, 8)
+        : [];
+
     setSubmitting(true);
     try {
       await adminFetch("/admin/dusmint/coupons", {
         method: "POST",
         body: JSON.stringify({
           code: cleanCode,
+          coupon_type: formCouponType,
+          icon_url: formCouponType === "featured" ? formIconUrl.trim() || null : null,
+          terms_points: cleanedPoints,
+          show_in_list: formCouponType === "featured",
           discount_type: formDiscountType,
           discount_value: discountNum,
           max_discount_rupees:
             formDiscountType === "percent" && formMaxDiscount ? parseFloat(formMaxDiscount) : null,
           min_order_rupees: minOrderNum,
           title: formTitle.trim() || null,
-          description: formDescription.trim() || null,
+          description: cleanedPoints[0] || null,
           max_redemptions: formMaxRedemptions ? parseInt(formMaxRedemptions, 10) : null,
           expires_at: formExpiresAt ? new Date(formExpiresAt).toISOString() : null,
           is_active: formIsActive,
         }),
       });
 
-      showNotification("success", `Coupon "${cleanCode}" published live to customer app.`);
+      showNotification("success", `Coupon "${cleanCode}" published live.`);
       setCreateModalOpen(false);
       resetForm();
       fetchCoupons();
@@ -284,7 +317,7 @@ export default function AdminDusmintCouponsPage() {
             <Tag size={24} color="#4338CA" /> Customer Promo Codes
           </h1>
           <p style={{ fontSize: 14, color: "#64748B", margin: 0 }}>
-            Create & manage DusMint checkout coupons. Changes push live to the customer Apply Coupon screen.
+            Create Card Coupons (with icon &amp; up to 8 T&amp;C points) or Simple Code-Only coupons. Syncs live via WebSocket.
           </p>
         </div>
 
@@ -401,7 +434,7 @@ export default function AdminDusmintCouponsPage() {
           <Search size={17} color="#94A3B8" />
           <input
             type="text"
-            placeholder="Search coupon code or description..."
+            placeholder="Search coupon code or name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -494,7 +527,8 @@ export default function AdminDusmintCouponsPage() {
                     letterSpacing: "0.04em",
                   }}
                 >
-                  <th style={{ padding: "14px 18px" }}>Code</th>
+                  <th style={{ padding: "14px 18px" }}>Coupon</th>
+                  <th style={{ padding: "14px 18px" }}>Type</th>
                   <th style={{ padding: "14px 18px" }}>Offer</th>
                   <th style={{ padding: "14px 18px" }}>Min Order</th>
                   <th style={{ padding: "14px 18px" }}>Claims</th>
@@ -506,46 +540,74 @@ export default function AdminDusmintCouponsPage() {
               <tbody>
                 {filteredCoupons.map((c) => {
                   const isExpired = c.expires_at ? new Date(c.expires_at) < new Date() : false;
+                  const isSimple = c.coupon_type === "simple";
                   return (
                     <tr
                       key={c.id}
                       style={{ borderBottom: "1px solid #F1F5F9", fontSize: 13.5, color: "#0F172A" }}
                     >
                       <td style={{ padding: "14px 18px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span
-                            style={{
-                              fontFamily: "monospace",
-                              fontWeight: 700,
-                              fontSize: 13.5,
-                              backgroundColor: "#EEF2FF",
-                              color: "#4338CA",
-                              padding: "4px 10px",
-                              borderRadius: 8,
-                              border: "1px solid #C7D2FE",
-                            }}
-                          >
-                            {c.code}
-                          </span>
-                          <button
-                            onClick={() => handleCopyCode(c.code)}
-                            title="Copy code"
-                            style={{
-                              border: "none",
-                              background: "transparent",
-                              cursor: "pointer",
-                              color: copiedCode === c.code ? "#059669" : "#94A3B8",
-                              padding: 4,
-                            }}
-                          >
-                            {copiedCode === c.code ? <Check size={14} /> : <Copy size={14} />}
-                          </button>
-                        </div>
-                        {c.description && (
-                          <div style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>
-                            {c.description}
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          {c.icon_url ? (
+                            <img
+                              src={c.icon_url}
+                              alt=""
+                              style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", border: "1px solid #E2E8F0" }}
+                            />
+                          ) : null}
+                          <div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                              <span
+                                style={{
+                                  fontFamily: "monospace",
+                                  fontWeight: 700,
+                                  fontSize: 13,
+                                  backgroundColor: "#EEF2FF",
+                                  color: "#4338CA",
+                                  padding: "3px 9px",
+                                  borderRadius: 8,
+                                  border: "1px solid #C7D2FE",
+                                }}
+                              >
+                                {c.code}
+                              </span>
+                              <button
+                                onClick={() => handleCopyCode(c.code)}
+                                title="Copy code"
+                                style={{
+                                  border: "none",
+                                  background: "transparent",
+                                  cursor: "pointer",
+                                  color: copiedCode === c.code ? "#059669" : "#94A3B8",
+                                  padding: 4,
+                                }}
+                              >
+                                {copiedCode === c.code ? <Check size={14} /> : <Copy size={14} />}
+                              </button>
+                            </div>
+                            {c.title && (
+                              <div style={{ fontSize: 12.5, fontWeight: 600, color: "#334155", marginTop: 3 }}>
+                                {c.title}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
+                      </td>
+
+                      <td style={{ padding: "14px 18px" }}>
+                        <span
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            padding: "4px 9px",
+                            borderRadius: 999,
+                            backgroundColor: isSimple ? "#F8FAFC" : "#EEF2FF",
+                            color: isSimple ? "#475569" : "#4338CA",
+                            border: isSimple ? "1px solid #E2E8F0" : "1px solid #C7D2FE",
+                          }}
+                        >
+                          {isSimple ? "Code Only" : `Card (${c.terms_points?.length || 0} pts)`}
+                        </span>
                       </td>
 
                       <td style={{ padding: "14px 18px", fontWeight: 600 }}>
@@ -646,7 +708,7 @@ export default function AdminDusmintCouponsPage() {
               backgroundColor: "#FFFFFF",
               borderRadius: 18,
               width: "100%",
-              maxWidth: 480,
+              maxWidth: 540,
               padding: 24,
               boxShadow: "0 20px 50px rgba(0,0,0,0.22)",
               maxHeight: "90vh",
@@ -656,9 +718,53 @@ export default function AdminDusmintCouponsPage() {
             <h2 style={{ fontSize: 19, fontWeight: 700, color: "#0F172A", margin: "0 0 4px 0" }}>
               Create Customer Coupon
             </h2>
-            <p style={{ fontSize: 13, color: "#64748B", margin: "0 0 18px 0" }}>
-              Instantly appears in the customer Apply Coupon screen via WebSocket.
+            <p style={{ fontSize: 13, color: "#64748B", margin: "0 0 16px 0" }}>
+              Choose between a rich Card Coupon or a Simple Code-Only coupon.
             </p>
+
+            {/* Type Selector */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 16 }}>
+              <button
+                type="button"
+                onClick={() => setFormCouponType("featured")}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                  border: formCouponType === "featured" ? "1.5px solid #4338CA" : "1px solid #E2E8F0",
+                  backgroundColor: formCouponType === "featured" ? "#EEF2FF" : "#FFFFFF",
+                  color: formCouponType === "featured" ? "#4338CA" : "#475569",
+                  fontWeight: 600,
+                  fontSize: 13,
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <div>1. Card Coupon</div>
+                <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.8, marginTop: 2 }}>
+                  Icon, name, code &amp; up to 8 points
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormCouponType("simple")}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                  border: formCouponType === "simple" ? "1.5px solid #4338CA" : "1px solid #E2E8F0",
+                  backgroundColor: formCouponType === "simple" ? "#EEF2FF" : "#FFFFFF",
+                  color: formCouponType === "simple" ? "#4338CA" : "#475569",
+                  fontWeight: 600,
+                  fontSize: 13,
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <div>2. Simple Code</div>
+                <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.8, marginTop: 2 }}>
+                  Name, code &amp; discount (input box)
+                </div>
+              </button>
+            </div>
 
             {formError && (
               <div
@@ -677,6 +783,72 @@ export default function AdminDusmintCouponsPage() {
             )}
 
             <form onSubmit={handleCreateCoupon} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {formCouponType === "featured" && (
+                <div>
+                  <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                    Coupon Icon URL (Optional)
+                  </label>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        border: "1px solid #E2E8F0",
+                        backgroundColor: "#F8FAFC",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        overflow: "hidden",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {formIconUrl.trim() ? (
+                        <img
+                          src={formIconUrl.trim()}
+                          alt="Icon preview"
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : (
+                        <ImageIcon size={18} color="#94A3B8" />
+                      )}
+                    </div>
+                    <input
+                      type="url"
+                      value={formIconUrl}
+                      onChange={(e) => setFormIconUrl(e.target.value)}
+                      placeholder="https://... (brand or offer icon)"
+                      style={{
+                        flex: 1,
+                        padding: "9px 12px",
+                        borderRadius: 10,
+                        border: "1px solid #CBD5E1",
+                        fontSize: 13.5,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                  Coupon Name
+                </label>
+                <input
+                  type="text"
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                  placeholder="e.g. Flat ₹50 OFF"
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: 10,
+                    border: "1px solid #CBD5E1",
+                    fontSize: 14,
+                  }}
+                />
+              </div>
+
               <div>
                 <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
                   Coupon Code (4–12 characters)
@@ -688,7 +860,7 @@ export default function AdminDusmintCouponsPage() {
                     onChange={(e) =>
                       setFormCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 12))
                     }
-                    placeholder="e.g. MANDI25"
+                    placeholder="e.g. TATANEW50"
                     style={{
                       flex: 1,
                       padding: "10px 12px",
@@ -771,7 +943,7 @@ export default function AdminDusmintCouponsPage() {
 
                 <div>
                   <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-                    {formDiscountType === "percent" ? "Percent (%)" : "Amount (₹)"}
+                    {formDiscountType === "percent" ? "Percent (%)" : "Discount Amount (₹)"}
                   </label>
                   <input
                     type="number"
@@ -834,6 +1006,67 @@ export default function AdminDusmintCouponsPage() {
                 )}
               </div>
 
+              {formCouponType === "featured" && (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                    <label style={{ fontSize: 12.5, fontWeight: 600, color: "#334155" }}>
+                      Coupon Points ({formTermsPoints.length}/8 — first 2 visible, rest under + Read more)
+                    </label>
+                    {formTermsPoints.length < 8 && (
+                      <button
+                        type="button"
+                        onClick={handleAddPoint}
+                        style={{
+                          border: "none",
+                          background: "transparent",
+                          color: "#4338CA",
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        + Add Point
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {formTermsPoints.map((pt, idx) => (
+                      <div key={idx} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <input
+                          type="text"
+                          value={pt}
+                          onChange={(e) => handlePointChange(idx, e.target.value)}
+                          placeholder={`Point ${idx + 1} (e.g. Valid on orders above ₹199)`}
+                          style={{
+                            flex: 1,
+                            padding: "8px 11px",
+                            borderRadius: 10,
+                            border: "1px solid #CBD5E1",
+                            fontSize: 13,
+                          }}
+                        />
+                        {formTermsPoints.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePoint(idx)}
+                            style={{
+                              padding: 7,
+                              borderRadius: 8,
+                              border: "1px solid #E2E8F0",
+                              backgroundColor: "#F8FAFC",
+                              color: "#64748B",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
@@ -872,44 +1105,6 @@ export default function AdminDusmintCouponsPage() {
                     }}
                   />
                 </div>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-                  Headline (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="Auto-generated if left blank (e.g. Flat ₹25 OFF)"
-                  style={{
-                    width: "100%",
-                    padding: "9px 12px",
-                    borderRadius: 10,
-                    border: "1px solid #CBD5E1",
-                    fontSize: 14,
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-                  Description (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="e.g. Valid on fresh groceries above ₹99"
-                  style={{
-                    width: "100%",
-                    padding: "9px 12px",
-                    borderRadius: 10,
-                    border: "1px solid #CBD5E1",
-                    fontSize: 14,
-                  }}
-                />
               </div>
 
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: "#334155", cursor: "pointer" }}>
