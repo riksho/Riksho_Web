@@ -949,7 +949,7 @@ export default function PromoterDashboard() {
                 className="admin-btn admin-btn-primary"
                 style={{ flex: 1.3, height: 46, justifyContent: "center", gap: 6 }}
               >
-                <QrCode size={16} /> Scan Next Driver
+                <QrCode size={16} /> Scan Next Driver / Shop
               </button>
             </div>
           </div>
