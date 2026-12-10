@@ -31,6 +31,7 @@ interface DusmintPartner {
   ownerPhone: string;
   category: string;
   address: string;
+  streetAddress?: string;
   clusterName: string;
   city: string;
   lat: number | null;
@@ -889,8 +890,18 @@ export default function DusmintPartnersPage() {
 
               {/* Address */}
               <div>
+                {selectedPartner.streetAddress ? (
+                  <div style={{ marginBottom: "8px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
+                      Street Address (Manual)
+                    </span>
+                    <div style={{ fontSize: "13px", color: "var(--admin-ink)", marginTop: "2px", lineHeight: "1.4", fontWeight: "600" }}>
+                      {selectedPartner.streetAddress}
+                    </div>
+                  </div>
+                ) : null}
                 <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--admin-muted)", textTransform: "uppercase" }}>
-                  Shop Address
+                  {selectedPartner.streetAddress ? "Auto-Fetched Location Address" : "Shop Address"}
                 </span>
                 <div style={{ fontSize: "13px", color: "var(--admin-ink)", marginTop: "2px", lineHeight: "1.4" }}>
                   {selectedPartner.address}
