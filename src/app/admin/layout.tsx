@@ -126,6 +126,7 @@ export default function AdminLayout({
         { href: "/admin/dusmint/partners", label: "Active Partners", icon: Store, exact: true },
         { href: "/admin/dusmint/leads", label: "Partner Leads", icon: UserMinus },
         { href: "/admin/dusmint/blocked", label: "Blocked Partners", icon: Ban },
+        { href: "/admin/dusmint/coupons", label: "Customer Promo Codes", icon: Tag },
       ],
     },
   ];
