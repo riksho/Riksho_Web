@@ -47,8 +47,7 @@ interface PromoStats {
   total_value_distributed: number;
 }
 
-const isValidStrictComboCode = (code: string) =>
-  /^[A-Z0-9]{6}$/.test(code) && /[A-Z]/.test(code) && /[0-9]/.test(code);
+const isValidStrict6CharCode = (code: string) => /^[A-Z0-9]{6}$/.test(code);
 
 export default function AdminDusmintPartnerPromosPage() {
   const [loading, setLoading] = useState(true);
@@ -185,9 +184,9 @@ export default function AdminDusmintPartnerPromosPage() {
       setFormError("Please enter or generate a 6-character promo code.");
       return;
     }
-    if (!isValidStrictComboCode(cleanCode)) {
+    if (!isValidStrict6CharCode(cleanCode)) {
       setFormError(
-        "Promo code must be strictly a 6-character letter + number combo (e.g. DUS009, SHOP50)."
+        "Promo code must be strictly 6 characters (letters and/or numbers, e.g. DUSMNT, SHOP50, 123456)."
       );
       return;
     }
@@ -929,7 +928,7 @@ export default function AdminDusmintPartnerPromosPage() {
                     Create Partner Promo Code
                   </h2>
                   <p style={{ fontSize: 12, color: "#64748B", margin: 0 }}>
-                    Strict 6-character letter + number combo for DusMint shops
+                    Strict 6-character code (letters and/or numbers) for DusMint shops
                   </p>
                 </div>
               </div>
@@ -1032,13 +1031,13 @@ export default function AdminDusmintPartnerPromosPage() {
                   }}
                 >
                   <label style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
-                    Promo Code (Strictly 6 Letters + Numbers)
+                    Promo Code (Strictly 6 Characters)
                   </label>
                   <span
                     style={{
                       fontSize: 11,
                       fontWeight: 600,
-                      color: isValidStrictComboCode(formCode) ? "#047A36" : "#94A3B8",
+                      color: isValidStrict6CharCode(formCode) ? "#047A36" : "#94A3B8",
                     }}
                   >
                     {formCode.length} / 6
