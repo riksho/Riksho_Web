@@ -197,8 +197,8 @@ export default function AdminDusmintPartnerPromosPage() {
 
     if (formType === "credit") {
       const parsedAmount = parseFloat(formAmount);
-      if (isNaN(parsedAmount) || parsedAmount <= 0) {
-        setFormError("Please enter a valid credit amount greater than ₹0.");
+      if (isNaN(parsedAmount) || parsedAmount === 0) {
+        setFormError("Please enter a non-zero credit amount (positive to add, negative to reduce).");
         return;
       }
       payloadAmount = parsedAmount;
@@ -696,11 +696,21 @@ export default function AdminDusmintPartnerPromosPage() {
                           </div>
                         ) : (
                           <div>
-                            <span style={{ fontWeight: 700, color: "#0F172A", fontSize: 15 }}>
-                              ₹{Number(promo.amount).toFixed(2)}
+                            <span
+                              style={{
+                                fontWeight: 700,
+                                color: Number(promo.amount) < 0 ? "#DC2626" : "#0F172A",
+                                fontSize: 15,
+                              }}
+                            >
+                              {Number(promo.amount) < 0
+                                ? `-₹${Math.abs(Number(promo.amount)).toFixed(2)}`
+                                : `₹${Number(promo.amount).toFixed(2)}`}
                             </span>
                             <div style={{ fontSize: 11, color: "#64748B" }}>
-                              Partner Credit Voucher
+                              {Number(promo.amount) < 0
+                                ? "Balance Reduction Voucher"
+                                : "Partner Credit Voucher"}
                             </div>
                           </div>
                         )}
@@ -1103,7 +1113,7 @@ export default function AdminDusmintPartnerPromosPage() {
                       marginBottom: 6,
                     }}
                   >
-                    Usable Balance Credit Amount (₹)
+                    Usable Balance Adjustment (₹, negative allowed)
                   </label>
                   <div style={{ position: "relative" }}>
                     <span
@@ -1120,10 +1130,9 @@ export default function AdminDusmintPartnerPromosPage() {
                     <input
                       type="number"
                       step="1"
-                      min="1"
                       value={formAmount}
                       onChange={(e) => setFormAmount(e.target.value)}
-                      placeholder="e.g. 50"
+                      placeholder="e.g. 50 or -10"
                       required
                       style={{
                         width: "100%",
