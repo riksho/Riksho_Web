@@ -22,6 +22,7 @@ import {
   Building2,
   Store,
   Ban,
+  Gift,
 } from "lucide-react";
 import "@/styles/portal.css";
 
@@ -127,6 +128,7 @@ export default function AdminLayout({
         { href: "/admin/dusmint/leads", label: "Partner Leads", icon: UserMinus },
         { href: "/admin/dusmint/blocked", label: "Blocked Partners", icon: Ban },
         { href: "/admin/dusmint/coupons", label: "Customer Promo Codes", icon: Tag },
+        { href: "/admin/dusmint/partner-promos", label: "Partner Promo Codes", icon: Gift },
       ],
     },
   ];
