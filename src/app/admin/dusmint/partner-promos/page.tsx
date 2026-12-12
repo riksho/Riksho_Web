@@ -107,6 +107,7 @@ export default function AdminDusmintPartnerPromosPage() {
       if (res?.promos) {
         setPromos(res.promos);
         setStats(res.stats || calculateStats(res.promos));
+        setLoading(false);
         return;
       }
     } catch {
